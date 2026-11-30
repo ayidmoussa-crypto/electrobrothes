@@ -1,7 +1,6 @@
 "use client";
 
 import { CircleAlert, CircleCheck, LoaderCircle, Lock, Minus, Plus } from "lucide-react";
-import Script from "next/script";
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { submitLandingOrder, type LandingOrderState } from "@/app/actions/order";
@@ -16,7 +15,6 @@ import { normalizeMoroccanPhone } from "@/lib/phone";
 import { computeTotals } from "@/lib/pricing";
 import type { CheckoutConfig } from "@/lib/store-config";
 
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 const FIELD_ERROR_KEY = { name: "name", phone: "phone", cityId: "city", address: "address", notes: "notes", items: "cart" } as const;
 
 export type LandingVariant = { id: string; label: string; price: number; stock: number; colorHex: string | null };
@@ -223,13 +221,6 @@ export function LandingOrderForm({
           <dd className="font-extrabold text-ink tabular-nums">{formatMAD(totals.total, "ar")}</dd>
         </div>
       </dl>
-
-      {TURNSTILE_SITE_KEY ? (
-        <>
-          <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
-          <div className="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-language="ar" data-size="flexible" />
-        </>
-      ) : null}
 
       <button type="submit" disabled={pending} className={buttonClass({ size: "lg", className: "w-full rounded-full font-extrabold" })}>
         {pending ? (

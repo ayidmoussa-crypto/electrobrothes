@@ -358,7 +358,6 @@
       "notes": "Notes are too long",
       "cart": "Your cart is empty or invalid",
       "rate_limited": "Too many orders in a short time. Try again later or contact us.",
-      "captcha": "We couldn't verify you're not a robot. Please try again.",
       "unavailable": "A product or the city is no longer available. Refresh and try again.",
       "out_of_stock": "Not enough stock for: {products}",
       "blocked": "This order can't be completed online. Please contact us on WhatsApp.",
@@ -559,8 +558,7 @@
       "phone": "Not a valid Moroccan phone number.",
       "rules": "Please accept the giveaway rules.",
       "closed": "Entries for this giveaway are closed.",
-      "busy": "Too many attempts. Try again in a moment.",
-      "captcha": "Verification failed. Try again."
+      "busy": "Too many attempts. Try again in a moment."
     },
     "closedTitle": "Entries closed",
     "closedText": "The live draw is coming soon. Follow us to see who wins.",

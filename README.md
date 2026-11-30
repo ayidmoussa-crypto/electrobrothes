@@ -134,7 +134,7 @@ npm run admin:create -- --email you@example.com --password "كلمة سر من 1
 - **ما يرفع الدرجة:** رقم مكرر خلال 24 ساعة، ملء سريع جداً للنموذج، أو طلبات كثيرة من نفس الجهاز.
 - **ما يُرفض مباشرة:** الأرقام الموجودة في **القائمة السوداء**، والروبوتات (عبر حقل مخفي فخّ).
 - **حدود:** 5 طلبات في الساعة لكل عنوان IP.
-- **Cloudflare Turnstile (اختياري ومجاني):** يتفعل بإضافة مفاتيحه إلى `.env`.
+- **بدون Captcha:** حيّدها صاحب المتجر لأنها كانت توقف زبناء حقيقيين.
 
 ### الإعدادات
 في **الإعدادات** يمكنك تعديل:
@@ -204,7 +204,6 @@ npm run admin:create -- --email you@example.com --password "كلمة سر من 1
 |---|---|---|
 | البريد (SMTP) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Gmail: `smtp.gmail.com:587` مع «كلمة سر التطبيقات». Brevo: `smtp-relay.brevo.com:587` (خطة مجانية) |
 | رفع الصور | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | خطة Cloudinary المجانية كافية للبداية |
-| مكافحة الروبوتات | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | من لوحة Cloudflare ← Turnstile |
 | Meta Pixel | `NEXT_PUBLIC_META_PIXEL_ID` | الأحداث: ViewContent, AddToCart, InitiateCheckout, Purchase |
 | Google Analytics 4 | `NEXT_PUBLIC_GA4_ID` | view_item, add_to_cart, begin_checkout, purchase |
 | TikTok Pixel | `NEXT_PUBLIC_TIKTOK_PIXEL_ID` | ViewContent, AddToCart, InitiateCheckout, CompletePayment |
@@ -297,7 +296,7 @@ prisma/                  schema.prisma، migrations، seed-data.ts
 - [ ] أضف `NEXT_PUBLIC_SITE_URL` بالدومين الحقيقي.
 - [ ] أضف منتجاتك الحقيقية بصور حقيقية. الصور الحالية رسومات مؤقتة.
 - [ ] أضف رقم واتساب والبريد في الإعدادات، وأعدّ SMTP.
-- [ ] (اختياري) Turnstile، البيكسلات، Cloudinary.
+- [ ] (اختياري) البيكسلات، Cloudinary.
 - [ ] إذا وجّهت إعلانات خارج المغرب، أضف شريط موافقة على الكوكيز قبل تحميل البيكسلات.
 
 </div>

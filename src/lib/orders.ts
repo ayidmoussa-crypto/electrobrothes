@@ -66,7 +66,7 @@ export type PlaceOrderResult =
   | { ok: true; orderId: string; number: string; duplicate?: boolean }
   | {
       ok: false;
-      error: "rate_limited" | "captcha" | "unavailable" | "out_of_stock" | "blocked" | "coupon" | "unknown";
+      error: "rate_limited" | "unavailable" | "out_of_stock" | "blocked" | "coupon" | "unknown";
       couponError?: string;
       /** Variants that no longer have enough stock (the form already knows their names). */
       variantIds?: string[];
@@ -210,7 +210,7 @@ export type ManualOrderResult =
   | { ok: true; orderId: string; number: string; confirmError?: string }
   | { ok: false; error: "blocked" | "unavailable" | "out_of_stock" | "discount"; skus?: string[] };
 
-/** From a WhatsApp, phone or social conversation. No captcha or rate limit; the blacklist and the stock still apply. */
+/** From a WhatsApp, phone or social conversation. No rate limit; the blacklist and the stock still apply. */
 /** `staffId`: the staff member typing it in, credited when it goes in confirmed (lib/staff-rules.ts). */
 export async function createManualOrder(input: ManualOrderInput, actor: string, staffId?: string): Promise<ManualOrderResult> {
   const quantities = new Map<string, number>();

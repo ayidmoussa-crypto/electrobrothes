@@ -1,8 +1,7 @@
 "use client";
 
 import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
-import Script from "next/script";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef } from "react";
 import { enterGiveaway, type EntryState } from "@/app/actions/giveaway";
 import { buttonClass } from "@/components/ui/button";
@@ -10,17 +9,14 @@ import { Field, Input } from "@/components/ui/Field";
 import { Link } from "@/i18n/navigation";
 import { submitKeepingValues } from "@/lib/forms";
 
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-
 /** Name, surname and a Moroccan number: the whole entry. Free, no account. */
 export function GiveawayForm({ giveawayId, slug, drawLabel }: { giveawayId: string; slug: string; drawLabel: string }) {
   const t = useTranslations("giveaway");
-  const locale = useLocale();
   const [state, action, pending] = useActionState<EntryState, FormData>(enterGiveaway, {});
   const alertRef = useRef<HTMLParagraphElement>(null);
   const fe = state.fieldErrors ?? {};
   const err = (k: keyof typeof fe) => (fe[k] ? t(`errors.${fe[k]}` as "errors.short") : undefined);
-  const formError = state.status === "closed" || state.status === "busy" || state.status === "captcha" ? t(`errors.${state.status}`) : null;
+  const formError = state.status === "closed" || state.status === "busy" ?t(`errors.${state.status}`) : null;
 
   useEffect(() => {
     if (formError) alertRef.current?.focus();
@@ -89,13 +85,6 @@ export function GiveawayForm({ giveawayId, slug, drawLabel }: { giveawayId: stri
           <span>{t("marketing")}</span>
         </label>
       </div>
-
-      {TURNSTILE_SITE_KEY ? (
-        <>
-          <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
-          <div className="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-language={locale} data-size="flexible" />
-        </>
-      ) : null}
 
       <button type="submit" disabled={pending} className={buttonClass({ size: "lg", className: "w-full" })}>
         {pending ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : null}

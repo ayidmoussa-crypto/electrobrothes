@@ -8,7 +8,6 @@
 // A new third-party widget needs its domain here first, or the browser blocks it.
 
 const CLOUDINARY = ["https://res.cloudinary.com", "https://api.cloudinary.com"];
-const TURNSTILE = "https://challenges.cloudflare.com";
 const META = ["https://connect.facebook.net", "https://www.facebook.com"];
 const GOOGLE = ["https://www.googletagmanager.com", "https://*.google-analytics.com", "https://*.analytics.google.com", "https://www.google.com"];
 const TIKTOK = ["https://analytics.tiktok.com", "https://*.tiktok.com"];
@@ -17,7 +16,7 @@ export function contentSecurityPolicy({ dev = false } = {}) {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     // 'unsafe-eval' only in `next dev` (React's dev tools need it), never in production.
-    "script-src": ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : []), TURNSTILE, ...META, ...GOOGLE, ...TIKTOK],
+    "script-src": ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : []), ...META, ...GOOGLE, ...TIKTOK],
     // motion and next/font set inline styles.
     "style-src": ["'self'", "'unsafe-inline'"],
     // Any https picture: the owner can paste a picture link from anywhere in the admin. A picture runs no code.
@@ -25,9 +24,9 @@ export function contentSecurityPolicy({ dev = false } = {}) {
     "font-src": ["'self'", "data:"],
     "media-src": ["'self'", "blob:", ...CLOUDINARY],
     // Admin photo uploads go straight to Cloudinary; the pixels send their data here.
-    "connect-src": ["'self'", ...CLOUDINARY, TURNSTILE, ...META, ...GOOGLE, ...TIKTOK, ...(dev ? ["ws:"] : [])],
-    // Turnstile draws its check in an iframe.
-    "frame-src": [TURNSTILE],
+    "connect-src": ["'self'", ...CLOUDINARY, ...META, ...GOOGLE, ...TIKTOK, ...(dev ? ["ws:"] : [])],
+    // The shop embeds no frames.
+    "frame-src": ["'none'"],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
     "object-src": ["'none'"],

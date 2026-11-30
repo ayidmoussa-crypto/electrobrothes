@@ -2,7 +2,6 @@
 
 import { Banknote, CircleAlert, LoaderCircle, Lock } from "lucide-react";
 import Image from "next/image";
-import Script from "next/script";
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { CartBundle } from "@/app/actions/cart";
@@ -23,7 +22,6 @@ import { packSaving } from "./useCartLines";
 
 export type OrderLine = { variantId: string; productId: string; name: string; label: string | null; price: number; qty: number; image?: string | null };
 
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 export const CLEAR_CART_FLAG = "eb_clear_cart";
 
 const FIELD_ERROR_KEY = { name: "name", phone: "phone", cityId: "city", address: "address", notes: "notes", items: "cart" } as const;
@@ -274,13 +272,6 @@ export function OrderForm({
           <p className="text-sm text-warm-300">{t("codText")}</p>
         </div>
       </div>
-
-      {TURNSTILE_SITE_KEY ? (
-        <>
-          <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />
-          <div className="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} data-language={locale} data-size="flexible" />
-        </>
-      ) : null}
 
       <button type="submit" disabled={pending} className={buttonClass({ size: "lg", className: "w-full" })}>
         {pending ? (

@@ -6,7 +6,7 @@ import { redirect } from "@/i18n/navigation";
 import { routing, type Locale } from "@/i18n/routing";
 import { CHANNEL_COOKIE, decodeTouch } from "@/lib/attribution";
 import { db } from "@/lib/db";
-import { clientIp, hit, verifyTurnstile } from "@/lib/guard";
+import { clientIp, hit } from "@/lib/guard";
 import { notifyNewOrder } from "@/lib/notify";
 import { ORDER_NUMBER } from "@/lib/order-rules";
 import { ORDER_COOKIE, orderInput, placeOrder } from "@/lib/orders";
@@ -19,7 +19,7 @@ import { recordVisit, visitContext } from "@/lib/visit-record";
 const MAX_ORDERS_PER_IP_HOUR = 5;
 
 export type OrderFormState = {
-  error?: "rate_limited" | "captcha" | "unavailable" | "out_of_stock" | "blocked" | "coupon" | "unknown" | "invalid";
+  error?: "rate_limited" | "unavailable" | "out_of_stock" | "blocked" | "coupon" | "unknown" | "invalid";
   fieldErrors?: Partial<Record<"name" | "phone" | "cityId" | "address" | "notes" | "items", string>>;
   couponError?: string;
   variantIds?: string[];
@@ -29,7 +29,7 @@ export type OrderFormState = {
 const formValues = (formData: FormData) => Object.fromEntries([...formData].filter(([, v]) => typeof v === "string")) as Record<string, string>;
 
 /**
- * The whole cash-on-delivery path shared by every order form: validation, IP limit, Turnstile, placeOrder (risk,
+ * The whole cash-on-delivery path shared by every order form: validation, IP limit, placeOrder (risk,
  * stock, same-basket dedupe), the shop's email, and the cookie that lets this browser see its order.
  */
 async function processOrder(raw: Record<string, string>): Promise<{ state: OrderFormState } | { placed: { orderId: string; number: string } }> {
@@ -47,10 +47,9 @@ async function processOrder(raw: Record<string, string>): Promise<{ state: Order
   }
 
   const ip = await clientIp();
-  // The limit counter and the captcha check are independent network calls: asked together, not one after the other.
-  const [fromIp, human] = await Promise.all([hit(`order:ip:${ip}`, 3600), verifyTurnstile(raw["cf-turnstile-response"] ?? null, ip)]);
+  // No captcha (the owner removed it: it stopped real customers). The IP limit, the honeypot and the risk score remain.
+  const fromIp = await hit(`order:ip:${ip}`, 3600);
   if (fromIp > MAX_ORDERS_PER_IP_HOUR) return { state: { error: "rate_limited", values } };
-  if (!human) return { state: { error: "captcha", values } };
 
   const jar = await cookies();
   const result = await placeOrder(parsed.data, {

@@ -28,24 +28,3 @@ export async function hit(key: string, windowSeconds: number) {
   }
   return rows[0].count;
 }
-
-/**
- * Cloudflare Turnstile check. Skipped (returns true) when no secret is configured,
- * so local development works without keys.
- */
-export async function verifyTurnstile(token: string | null, ip: string) {
-  const secret = process.env.TURNSTILE_SECRET_KEY;
-  if (!secret) return true;
-  if (!token) return false;
-  try {
-    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      body: new URLSearchParams({ secret, response: token, ...(ip !== "unknown" ? { remoteip: ip } : {}) }),
-      signal: AbortSignal.timeout(5000),
-    });
-    return ((await res.json()) as { success?: boolean }).success === true;
-  } catch {
-    // Cloudflare unreachable: do not lose the sale, the order is still risk-scored and called.
-    return true;
-  }
-}

@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { entryInput, giveawayPhase } from "@/lib/giveaway-rules";
-import { clientIp, hit, verifyTurnstile } from "@/lib/guard";
+import { clientIp, hit } from "@/lib/guard";
 
 export type EntryField = "firstName" | "lastName" | "phone" | "rules";
 
 export type EntryState = {
-  status?: "ok" | "invalid" | "closed" | "busy" | "captcha";
+  status?: "ok" | "invalid" | "closed" | "busy";
   fieldErrors?: Partial<Record<EntryField, string>>;
   values?: { firstName: string; lastName: string; phone: string };
 };
@@ -32,7 +32,6 @@ export async function enterGiveaway(_prev: EntryState, formData: FormData): Prom
 
   const ip = await clientIp();
   if ((await hit(`giveaway:ip:${ip}`, 3600)) > 8) return { status: "busy", values };
-  if (!(await verifyTurnstile(raw["cf-turnstile-response"] ?? null, ip))) return { status: "captcha", values };
 
   const { firstName, lastName, phone, marketing } = parsed.data;
   // A number already in answers the same way, so the form cannot tell who has entered.

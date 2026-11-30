@@ -12,14 +12,14 @@ test("the policy has the four locks", () => {
   assert.equal(directive(csp, "form-action"), "form-action 'self'");
 });
 
-test("Cloudinary, Turnstile and the three pixels are allowed, nothing else for scripts", () => {
+test("Cloudinary and the three pixels are allowed, nothing else for scripts", () => {
   const csp = contentSecurityPolicy();
-  for (const host of ["https://connect.facebook.net", "https://www.googletagmanager.com", "https://analytics.tiktok.com", "https://challenges.cloudflare.com"]) {
+  for (const host of ["https://connect.facebook.net", "https://www.googletagmanager.com", "https://analytics.tiktok.com"]) {
     assert.ok(directive(csp, "script-src")?.includes(host), host);
   }
   assert.ok(!directive(csp, "script-src")?.includes(" https: "));
   assert.ok(directive(csp, "connect-src")?.includes("https://api.cloudinary.com"));
-  assert.equal(directive(csp, "frame-src"), "frame-src https://challenges.cloudflare.com");
+  assert.equal(directive(csp, "frame-src"), "frame-src 'none'");
 });
 
 test("eval and the dev websocket are allowed in development only; production upgrades http", () => {
