@@ -79,7 +79,7 @@ export default async function AssistantLogPage() {
                             </ActionForm>
                           </>
                         ) : null}
-                        {a.status === "APPLIED" ? (
+                        {a.status === "APPLIED" && !(a.payload as { card?: { noUndo?: boolean } }).card?.noUndo ? (
                           <ActionForm action={undoAssistantAction} submitLabel={tr("تراجع", "Undo")} variant="outline" confirm={tr("متأكد بغيتي تتراجع على هاد العملية؟", "Are you sure you want to undo this action?")} className="flex flex-wrap items-center gap-2">
                             <input type="hidden" name="id" value={a.id} />
                           </ActionForm>

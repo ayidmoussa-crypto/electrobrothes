@@ -1017,6 +1017,13 @@ enum AssistantActionKind {
   DRAFT_PRODUCT
   // Names, descriptions, prices, purchase price or new colours of an existing product.
   PRODUCT_UPDATE
+  // A hidden copy of a product, to edit into a new one.
+  PRODUCT_COPY
+  // Shown or hidden, featured, best seller, category, brand, warranty, deal end.
+  PRODUCT_SETTINGS
+  COLOR_REMOVE
+  ORDER_STATUS
+  COUPON
 }
 
 enum AssistantActionStatus {

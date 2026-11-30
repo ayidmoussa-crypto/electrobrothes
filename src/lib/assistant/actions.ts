@@ -8,6 +8,7 @@ import { formatMAD } from "@/lib/money";
 import { slugify } from "@/lib/product-input";
 import { colorLabel, InsufficientStockError, moveStock } from "@/lib/stock";
 import { unbackedClaim } from "@/lib/seo-content/rules";
+import { applyMore, isMoreKind, MoreActionError, undoMore } from "./more";
 import { sameOperation, stockDelta, updateSignature, type AssistantCard, type OperationKey } from "./rules";
 
 // The only code that lets the assistant change data. Claude can only create PENDING rows here; the
@@ -20,6 +21,12 @@ const DUPLICATE_WARNING = "هادي بحال اللي سجلتي دابا";
 
 /** A refusal worded for the admin; the transaction rolls back and the row keeps its status. */
 export class AssistantActionError extends Error {}
+
+/** more.ts refusals reach the admin and Claude the same way as this file's own. */
+export const asActionError = (e: unknown): never => {
+  if (e instanceof MoreActionError) throw new AssistantActionError(e.message);
+  throw e;
+};
 
 const money = z.number().int().min(0).max(1_000_000);
 
@@ -458,6 +465,12 @@ export async function applyAction(id: string, admin: string) {
 
   if (row.kind === "PRODUCT_UPDATE") return applyUpdate(id, admin, row.payload as unknown as UpdatePayload, gone);
 
+  if (isMoreKind(row.kind)) {
+    const decided = { status: "APPLIED", decidedBy: admin, decidedAt: new Date() } as const;
+    const release = async () => void (await db.assistantAction.updateMany({ where: { id, status: "APPLIED" }, data: { status: "PENDING", decidedBy: null, decidedAt: null } }));
+    return applyMore(row.kind, id, admin, row.payload, (tx) => claim(tx, id, "PENDING", decided, gone), release).catch(asActionError);
+  }
+
   const p = row.payload as unknown as DraftPayload;
   // Outside the transaction: never hold a database connection during an upload.
   const imageUrl = row.photo ? await uploadImage(row.photo, "electrobrothers/products") : null;
@@ -535,6 +548,7 @@ export async function undoAction(id: string, admin: string) {
   }
 
   if (row.kind === "PRODUCT_UPDATE") return undoUpdate(id, admin, row.undo as unknown as UpdateUndo, data, gone);
+  if (isMoreKind(row.kind)) return undoMore(row.kind, row.undo, (tx) => claim(tx, id, "APPLIED", data, gone)).catch(asActionError);
 
   const u = row.undo as unknown as DraftUndo;
   return db.$transaction(async (tx) => {

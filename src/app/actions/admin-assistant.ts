@@ -31,6 +31,9 @@ async function decide(fd: FormData, task: (id: string, admin: string) => Promise
     revalidatePath("/admin/products");
     revalidatePath("/admin");
   }
+  // The assistant also moves orders and makes coupons.
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin/coupons");
   revalidatePath("/admin/assistant");
   return { ok: true, message: success };
 }

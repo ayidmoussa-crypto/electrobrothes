@@ -4,11 +4,26 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { effectiveCost } from "@/lib/stock";
 import { AssistantActionError, draftProposal, proposeDraft, proposeProductUpdate, proposeStockChange, stockProposal, updateProposal } from "./actions";
+import { ORDER_STATUSES } from "@/lib/order-rules";
 import { fetchStoreImage } from "./client";
+import {
+  colorRemoveProposal,
+  copyProposal,
+  couponProposal,
+  MoreActionError,
+  orderStatusProposal,
+  proposeColorRemove,
+  proposeCopy,
+  proposeCoupon,
+  proposeOrderStatus,
+  proposeSettings,
+  settingsProposal,
+} from "./more";
+import { findOrders, listCoupons, salesReport, storeHealth } from "./reads";
 import type { AssistantCard, AssistantChoice } from "./rules";
 
-// The assistant's whole reach: reading through these fixed queries, and proposing (stock, new products, edits to
-// existing ones). No tool writes to the catalog: only the admin's confirm does.
+// The assistant's whole reach: reading through these fixed queries, and proposing (stock, products, orders,
+// coupons). No tool writes anything: only the admin's confirm does.
 
 type Tool = Anthropic.Beta.BetaTool;
 type ResultBlock = Anthropic.Beta.BetaToolResultBlockParam["content"];
@@ -124,6 +139,80 @@ const SHARED_TOOLS: Tool[] = [
         description: "One entry per colour with the quantity received (0 if not stated). A product with no colour has one entry with null names.",
         items: obj({ color_ar: nullable("string", "Colour in Arabic"), color_en: nullable("string", "Colour in English"), quantity: { type: "integer" } }),
       },
+    }),
+  },
+  // ───── Beyond the catalog (lib/assistant/reads.ts and more.ts). Not strict: the strict tools' nullable budget is spent.
+  {
+    name: "find_orders",
+    description:
+      "Find orders, newest first (at most 15): by order number, customer phone, name, city or product name in query, and/or by status, within the last N days. Returns each order's status, customer, phone, city, items, total, carrier and tracking.",
+    input_schema: obj({
+      query: nullable("string", "Order number, phone, name, city or product; null for all"),
+      status: { type: ["string", "null"], enum: [...ORDER_STATUSES, null], description: "Only this status, or null" },
+      days: { type: "integer", description: "How far back, 1 to 365 (default 30)" },
+    }),
+  },
+  {
+    name: "store_health",
+    description:
+      "The shop's to-do list now: orders waiting for confirmation (and those older than 24h), parcels with no news, returns coming back, visible products that are sold out or have no photo or no purchase price, low stock, hidden products, reviews and support cases waiting, active coupons.",
+    input_schema: obj({}),
+  },
+  {
+    name: "sales_report",
+    description: "Sales over the last N days: orders and money by status, best sellers, top cities, where buyers came from, orders per day.",
+    input_schema: obj({ days: { type: "integer", description: "1 to 365" } }),
+  },
+  {
+    name: "list_coupons",
+    description: "The shop's coupons with their value, limits, dates and uses.",
+    input_schema: obj({}),
+  },
+  {
+    name: "propose_product_copy",
+    description:
+      "Propose copying an existing product into a new hidden product (photos, descriptions, specifications, colours, prices and purchase price; stock 0) for the admin to edit. Names null keep the original's, marked as a copy; give new names only if the admin stated them.",
+    input_schema: obj({ product_id: { type: "string" }, name_ar: nullable("string", "New Arabic name, or null"), name_en: nullable("string", "New English name, or null") }),
+  },
+  {
+    name: "propose_product_settings",
+    description:
+      "Propose a product's settings in one card: visible in the shop (show or hide), featured on the home page, best-seller badge, category, brand, warranty in months, and the limited-time deal end date. Every field not asked for is null (remove_deal false). Category and brand ids come from list_taxonomy.",
+    input_schema: obj({
+      product_id: { type: "string" },
+      visible: nullable("boolean", "true to show in the shop, false to hide"),
+      featured: nullable("boolean", "Featured on the home page"),
+      best_seller: nullable("boolean", "Best-seller badge"),
+      category_id: nullable("string", "New category id"),
+      brand_id: nullable("string", "New brand id"),
+      warranty_months: nullable("integer", "Warranty in months, 0 to 60"),
+      deal_ends_on: nullable("string", "Limited-time deal ends this day, YYYY-MM-DD"),
+      remove_deal: { type: "boolean", description: "true to end the limited-time deal now" },
+    }),
+  },
+  {
+    name: "propose_color_remove",
+    description:
+      "Propose deleting one colour of a product that has several. Its remaining stock is removed: mistake true when those units never existed, false when they are a real loss; ask if the admin did not say and the colour has stock. Cannot be undone.",
+    input_schema: obj({ variant_id: { type: "string" }, mistake: { type: "boolean" } }),
+  },
+  {
+    name: "propose_order_status",
+    description:
+      "Propose moving one order to a new status (CONFIRMED, SHIPPING, DELIVERED, CANCELLED, RETURNING, RETURNED, NEW). Stock moves by itself like in the orders page. Find the order with find_orders first. One card per order.",
+    input_schema: obj({ order_id: { type: "string" }, to: { type: "string", enum: [...ORDER_STATUSES] }, note: nullable("string", "Short reason, only if the admin gave one") }),
+  },
+  {
+    name: "propose_coupon",
+    description: "Propose a new coupon code. PERCENT (1 to 90) or FIXED dirhams. Limits and dates only if the admin stated them, else null. Dates as YYYY-MM-DD.",
+    input_schema: obj({
+      code: { type: "string", description: "Letters and digits, e.g. BLACKFRIDAY" },
+      type: { type: "string", enum: ["PERCENT", "FIXED"] },
+      value: { type: "integer" },
+      min_subtotal_mad: nullable("integer", "Minimum order amount"),
+      max_uses: nullable("integer", "How many times it can be used in total"),
+      starts_on: nullable("string", "YYYY-MM-DD"),
+      expires_on: nullable("string", "YYYY-MM-DD"),
     }),
   },
 ];
@@ -329,6 +418,10 @@ const cardResult = (card: AssistantCard) => ({
 /** Runs one tool. Bad input and refused proposals go back to Claude as errors it can correct. */
 export async function runTool(name: string, input: unknown, ctx: ToolContext): Promise<{ content: ResultBlock; isError?: boolean }> {
   const json = (v: unknown) => ({ content: JSON.stringify(v) });
+  const card = (c: AssistantCard) => {
+    ctx.cards.push(c);
+    return json(cardResult(c));
+  };
   const fields = (input ?? {}) as Record<string, unknown>;
   try {
     switch (name) {
@@ -359,12 +452,32 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
       }
       case "stock_report":
         return json(await stockReport(z.number().int().parse(fields.days)));
+      case "find_orders":
+        return json(
+          await findOrders(z.object({ query: z.string().max(200).nullable(), status: z.enum(ORDER_STATUSES).nullable(), days: z.number().int().optional().default(30) }).parse(input)),
+        );
+      case "store_health":
+        return json(await storeHealth());
+      case "sales_report":
+        return json(await salesReport(z.number().int().parse(fields.days)));
+      case "list_coupons":
+        return json(await listCoupons());
+      case "propose_product_copy":
+        return card(await proposeCopy(copyProposal.parse(input), ctx));
+      case "propose_product_settings":
+        return card(await proposeSettings(settingsProposal.parse(input), ctx));
+      case "propose_color_remove":
+        return card(await proposeColorRemove(colorRemoveProposal.parse(input), ctx));
+      case "propose_order_status":
+        return card(await proposeOrderStatus(orderStatusProposal.parse(input), ctx));
+      case "propose_coupon":
+        return card(await proposeCoupon(couponProposal.parse(input), ctx));
       default:
         return { content: `Unknown tool: ${name}`, isError: true };
     }
   } catch (e) {
     if (e instanceof z.ZodError) return { content: `Invalid input: ${e.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`, isError: true };
-    if (e instanceof AssistantActionError) return { content: e.message, isError: true };
+    if (e instanceof AssistantActionError || e instanceof MoreActionError) return { content: e.message, isError: true };
     throw e;
   }
 }

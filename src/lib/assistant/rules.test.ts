@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetMonth, comparableImage, costMicros, HAIKU, overBudget, replyScript, sameOperation, scrubInternalIds, SONNET, sniffImage, stockDelta, storeImageUrl, updateSignature } from "./rules";
+import { budgetMonth, comparableImage, copyNames, costMicros, couponProblem, HAIKU, overBudget, replyScript, sameOperation, scrubInternalIds, SONNET, sniffImage, stockDelta, storeImageUrl, updateSignature } from "./rules";
 
 test("the same product, colour and quantity count as the same operation", () => {
   const add = { kind: "STOCK_CHANGE", variant_id: "v1", mode: "add", quantity: 50 } as const;
@@ -100,4 +100,19 @@ test("store images are fetched only from this site or Cloudinary", () => {
   assert.equal(storeImageUrl("https://evil.example/a.jpg", "http://localhost:3000"), null);
   assert.equal(storeImageUrl("//evil.example/a.jpg", "http://localhost:3000"), null);
   assert.equal(storeImageUrl("http://169.254.169.254/a.jpg", "http://localhost:3000"), null);
+});
+
+test("a copy keeps the original's names marked as a copy, unless new names are given", () => {
+  const src = { nameAr: "سماعة Skullcandy", nameEn: "Skullcandy headphones" };
+  assert.deepEqual(copyNames(src, { name_ar: null, name_en: null }), { nameAr: "سماعة Skullcandy (نسخة)", nameEn: "Skullcandy headphones (copy)" });
+  assert.deepEqual(copyNames(src, { name_ar: "سماعة جديدة", name_en: null }), { nameAr: "سماعة جديدة", nameEn: "Skullcandy headphones (copy)" });
+});
+
+test("a coupon over 90%, already expired or ending before it starts is refused", () => {
+  const ok = { type: "PERCENT", value: 10, starts_on: null, expires_on: "2026-12-31" } as const;
+  assert.equal(couponProblem(ok, "2026-11-29"), null);
+  assert.match(couponProblem({ ...ok, value: 95 }, "2026-11-29")!, /90/);
+  assert.match(couponProblem({ ...ok, expires_on: "2026-11-01" }, "2026-11-29")!, /past/);
+  assert.match(couponProblem({ ...ok, starts_on: "2026-12-10", expires_on: "2026-12-05" }, "2026-11-29")!, /before/);
+  assert.equal(couponProblem({ type: "FIXED", value: 500, starts_on: null, expires_on: null }, "2026-11-29"), null);
 });

@@ -122,14 +122,39 @@ export function scrubInternalIds(text: string) {
 
 export type AssistantCard = {
   id: string;
-  kind: "STOCK_CHANGE" | "DRAFT_PRODUCT" | "PRODUCT_UPDATE";
+  kind: "STOCK_CHANGE" | "DRAFT_PRODUCT" | "PRODUCT_UPDATE" | "PRODUCT_COPY" | "PRODUCT_SETTINGS" | "COLOR_REMOVE" | "ORDER_STATUS" | "COUPON";
   status: "PENDING" | "APPLIED" | "CANCELLED" | "EXPIRED" | "UNDONE";
   summary: string;
   title: string;
   image: string | null;
   rows: { label: string; value: string }[];
   warning?: string;
+  /** Applied for good: the card shows no undo button. */
+  noUndo?: boolean;
 };
+
+export const ORDER_STATUS_AR: Record<string, string> = {
+  NEW: "جديدة",
+  CONFIRMED: "مؤكدة",
+  SHIPPING: "فالطريق",
+  DELIVERED: "توصلات",
+  RETURNING: "راجعة",
+  RETURNED: "رجعات",
+  CANCELLED: "ملغية",
+};
+
+/** A copy's names: the ones the admin gave, else the original's marked as a copy. */
+export function copyNames(src: { nameAr: string; nameEn: string }, given: { name_ar: string | null; name_en: string | null }) {
+  return { nameAr: given.name_ar ?? `${src.nameAr} (نسخة)`, nameEn: given.name_en ?? `${src.nameEn} (copy)` };
+}
+
+/** Why a coupon cannot be made, worded for Claude to correct; null when it is fine. */
+export function couponProblem(c: { type: "PERCENT" | "FIXED"; value: number; starts_on: string | null; expires_on: string | null }, today = new Date().toISOString().slice(0, 10)) {
+  if (c.type === "PERCENT" && c.value > 90) return "a percent coupon is at most 90";
+  if (c.expires_on && c.expires_on < today) return "expires_on is in the past";
+  if (c.starts_on && c.expires_on && c.expires_on < c.starts_on) return "expires_on is before starts_on";
+  return null;
+}
 
 export type AssistantChoice = {
   productId: string;

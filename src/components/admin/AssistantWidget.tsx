@@ -157,10 +157,12 @@ function ProposalCard({ card, onChange }: { card: AssistantCard; onChange: (stat
               <Check className="size-4" aria-hidden="true" />
               {tr("تسجل", "Saved")}
             </span>
-            <button type="button" disabled={!!busy} onClick={() => act("undo", undoAssistantAction, "UNDONE")} className={smallGhost}>
-              {busy === "undo" ? spinner : <RotateCcw className="size-4" aria-hidden="true" />}
-              {tr("تراجع", "Undo")}
-            </button>
+            {card.noUndo ? null : (
+              <button type="button" disabled={!!busy} onClick={() => act("undo", undoAssistantAction, "UNDONE")} className={smallGhost}>
+                {busy === "undo" ? spinner : <RotateCcw className="size-4" aria-hidden="true" />}
+                {tr("تراجع", "Undo")}
+              </button>
+            )}
           </>
         ) : null}
         {card.status === "CANCELLED" ? <span className="px-1 text-sm text-warm-600">{tr("تلغى", "Cancelled")}</span> : null}
