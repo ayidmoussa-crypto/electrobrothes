@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetMonth, comparableImage, copyNames, costMicros, couponProblem, HAIKU, overBudget, replyScript, sameOperation, scrubInternalIds, SONNET, sniffImage, stockDelta, storeImageUrl, updateSignature } from "./rules";
+import { budgetMonth, comparableImage, copyNames, costMicros, couponProblem, greeting, HAIKU, overBudget, replyScript, sameOperation, scrubInternalIds, SONNET, sniffImage, stockDelta, storeImageUrl, updateSignature } from "./rules";
 
 test("the same product, colour and quantity count as the same operation", () => {
   const add = { kind: "STOCK_CHANGE", variant_id: "v1", mode: "add", quantity: 50 } as const;
@@ -115,4 +115,14 @@ test("a coupon over 90%, already expired or ending before it starts is refused",
   assert.match(couponProblem({ ...ok, expires_on: "2026-11-01" }, "2026-11-29")!, /past/);
   assert.match(couponProblem({ ...ok, starts_on: "2026-12-10", expires_on: "2026-12-05" }, "2026-11-29")!, /before/);
   assert.equal(couponProblem({ type: "FIXED", value: 500, starts_on: null, expires_on: null }, "2026-11-29"), null);
+});
+
+test("the empty assistant greets by Friday, then by the time of day in Morocco", () => {
+  assert.match(greeting(new Date("2026-12-04T10:00:00Z"))[0], /جمعة/); // a Friday
+  assert.match(greeting(new Date("2026-12-04T03:00:00Z"))[0], /سهران|الليل/); // Friday before dawn is still night
+  assert.match(greeting(new Date("2026-12-01T08:00:00Z"))[0], /صباح/);
+  assert.match(greeting(new Date("2026-12-01T14:00:00Z"))[0], /مساء|العشية/);
+  assert.match(greeting(new Date("2026-12-01T20:00:00Z"))[0], /مساء/);
+  assert.match(greeting(new Date("2026-12-01T23:30:00Z"))[0], /سهران|الليل/);
+  assert.deepEqual(greeting(new Date("2026-12-01T08:00:00Z")), greeting(new Date("2026-12-01T11:59:00Z")));
 });

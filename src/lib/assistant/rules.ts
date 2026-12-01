@@ -173,3 +173,43 @@ export type AssistantReply = {
   choices: { question: string; options: AssistantChoice[] } | null;
   usage: AssistantUsageView;
 };
+
+type Greeting = readonly [ar: string, en: string];
+const GREETINGS: Record<"friday" | "morning" | "afternoon" | "evening" | "night", readonly Greeting[]> = {
+  friday: [
+    ["جمعة مباركة 🌿", "Blessed Friday 🌿"],
+    ["جمعة مباركة، الله يعمرها بالطلبيات", "Blessed Friday, may the orders keep coming"],
+    ["جمعة مباركة وسعيدة ✨", "A happy, blessed Friday ✨"],
+  ],
+  morning: [
+    ["صباح الخير ☀️", "Good morning ☀️"],
+    ["صباح النور، نهار مبروك", "Good morning, have a great day"],
+    ["صباح الخير، القهوة واجدة؟ ☕", "Good morning, coffee ready? ☕"],
+  ],
+  afternoon: [
+    ["مساء الخير 🌤️", "Good afternoon 🌤️"],
+    ["العشية زوينة، شنو نديرو؟", "Nice afternoon, what are we doing?"],
+    ["مساء النور، كيف داير النهار؟", "Good afternoon, how is the day going?"],
+  ],
+  evening: [
+    ["مساء الخير 🌙", "Good evening 🌙"],
+    ["مساء النور، تبارك الله عليك", "Good evening, well done today"],
+    ["مساء الخير، نسالي معاك النهار؟", "Good evening, shall we wrap up the day?"],
+  ],
+  night: [
+    ["سهران؟ أنا معاك 🌙", "Up late? I'm here 🌙"],
+    ["الليل هادي، شنو نعاونك؟", "Quiet night, how can I help?"],
+  ],
+};
+
+/** A short greeting for the empty assistant: Friday first, then the time of day in Morocco. Stays the same for the whole day. */
+export function greeting(now: Date): Greeting {
+  const hour = now.getUTCHours(); // Morocco runs on UTC, see TIME_ZONE
+  const slot = now.getUTCDay() === 5 && hour >= 5 ? "friday"
+    : hour >= 5 && hour < 12 ? "morning"
+    : hour >= 12 && hour < 18 ? "afternoon"
+    : hour >= 18 && hour < 23 ? "evening"
+    : "night";
+  const list = GREETINGS[slot];
+  return list[Math.floor(now.getTime() / 86_400_000) % list.length];
+}

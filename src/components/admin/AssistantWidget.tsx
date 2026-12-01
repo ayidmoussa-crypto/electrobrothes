@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { cancelAssistantAction, confirmAssistantAction, undoAssistantAction, type AssistantActionState } from "@/app/actions/admin-assistant";
 import { buttonClass } from "@/components/ui/button";
 import type { AssistantCard, AssistantChoice, AssistantReply, AssistantUsageView } from "@/lib/assistant/rules";
-import { overBudget } from "@/lib/assistant/rules";
+import { greeting, overBudget } from "@/lib/assistant/rules";
 import { useAdminTr } from "./AdminLang";
 import { announcePanel, PANEL_EVENT, PANEL_PLACE, type Placement } from "./NotificationsButton";
 
@@ -312,16 +312,9 @@ export function AssistantWidget({ placement }: { placement: Placement }) {
 
           <div ref={list} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3" aria-live="polite">
             {messages.length === 0 ? (
-              <div className="rounded-xl bg-white p-3 text-sm text-warm-800">
-                <p className="font-semibold">{tr("صور منتج ولا كتب ليا شنو بغيتي فالمنتجات:", "Send a product photo or tell me what to change in the products:")}</p>
-                <ul className="mt-1 space-y-0.5 text-warm-600">
-                  <li>{tr("المخزون: «جبت منو 20 كحل» · «سالا الأبيض»", "Stock: “got 20 black ones” · “white is sold out”")}</li>
-                  <li>{tr("الثمن: «QCY T13 دير ليه 230» · «تخفيض من 300 ل 250»", "Price: “set QCY T13 to 230” · “discount from 300 to 250”")}</li>
-                  <li>{tr("لون جديد: «زيد ليه الأزرق، جاني منو 10»", "New colour: “add blue, I got 10”")}</li>
-                  <li>{tr("النصوص: «بدل العنوان ديال Anker Zolo» · «حسّن الوصف»", "Texts: “change the Anker Zolo title” · “improve the description”")}</li>
-                  <li>{tr("منتج جديد: صور ليا المنتج", "New product: send me a photo of it")}</li>
-                </ul>
-                <p className="mt-2 text-xs text-warm-600">{tr("ما كنبدل والو حتى تضغط «تأكيد».", "Nothing changes until you press “Confirm”.")}</p>
+              <div className="rounded-xl bg-white p-3">
+                {/* The panel only renders after a click, so the clock here never meets the server's. */}
+                <p className="text-lg font-extrabold text-ink">{tr(...greeting(new Date()))}</p>
               </div>
             ) : null}
 
