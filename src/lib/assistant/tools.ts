@@ -19,8 +19,9 @@ import {
   proposeSettings,
   settingsProposal,
 } from "./more";
-import { findOrders, listCoupons, salesReport, storeHealth } from "./reads";
+import { feedbackReport, financeReport, findOrders, listCoupons, marketingReport, salesReport, storeHealth, visitorsReport } from "./reads";
 import type { AssistantCard, AssistantChoice } from "./rules";
+import { calculatorView, MAX_VIEWS, statsView, tableView, type AssistantView } from "./views";
 
 // The assistant's whole reach: reading through these fixed queries, and proposing (stock, products, orders,
 // coupons). No tool writes anything: only the admin's confirm does.
@@ -169,6 +170,86 @@ const SHARED_TOOLS: Tool[] = [
     input_schema: obj({}),
   },
   {
+    name: "visitors_report",
+    description:
+      "Visitors over the last N days (kept 90 days): visitors, new visitors, sessions, the path to an order (product views, add to cart, checkout, orders, confirmed, delivered), abandoned carts and the products left in them, sources, cities, devices, most viewed products, searches and searches with no result, visitors per day.",
+    input_schema: obj({ days: { type: "integer", description: "1 to 90" } }),
+  },
+  {
+    name: "finance_report",
+    description:
+      "Money over the last N days and the N days before: revenue, cost of goods, delivery, returns, expenses by category, ad spend, net profit, margin, profit per order, ad cost per delivered order; and today's capital (cash, stock value, goods on the road, owed by the carrier, invested, result).",
+    input_schema: obj({ days: { type: "integer", description: "1 to 365" } }),
+  },
+  {
+    name: "feedback_report",
+    description: "Customer reviews (average, stars, low ratings with comments, waiting approval) and after-sale support (cases by status, top problems by product, cases waiting for the owner) over the last N days.",
+    input_schema: obj({ days: { type: "integer", description: "1 to 365" } }),
+  },
+  {
+    name: "marketing_report",
+    description: "Offers with their clicks, WhatsApp clicks and order forms over the last N days; offer pages; giveaways and their entries; email subscribers; blacklisted phones count.",
+    input_schema: obj({ days: { type: "integer", description: "1 to 365" } }),
+  },
+  {
+    name: "show_stats",
+    description:
+      "Draw up to 8 figure tiles under your reply, for the few numbers that answer the question (e.g. 'Delivered orders' 200, 'Average basket' 300 DH). Values are short text you format yourself. tone good/bad only for a clearly good or bad figure.",
+    input_schema: obj({
+      title: nullable("string", "Short title, or null"),
+      items: {
+        type: "array",
+        maxItems: 8,
+        items: obj({ label: { type: "string" }, value: { type: "string" }, hint: nullable("string", "Small text under the value, or null"), tone: { type: ["string", "null"], enum: ["good", "bad", "neutral", null] } }),
+      },
+      note: nullable("string", "One short line under the tiles, or null"),
+    }),
+  },
+  {
+    name: "show_table",
+    description: "Draw a table under your reply (at most 6 columns, 30 rows), for lists and breakdowns such as a profit breakdown, products or cities. Format amounts yourself, e.g. '60 000 DH' or '-39 000 DH'.",
+    input_schema: obj({
+      title: nullable("string", "Short title, or null"),
+      columns: { type: "array", items: { type: "string" }, maxItems: 6 },
+      rows: { type: "array", maxItems: 30, items: { type: "array", items: { type: ["string", "number"] } } },
+      total: { type: ["array", "null"], items: { type: ["string", "number"] }, description: "A bold last row, or null" },
+      note: nullable("string", "One short line under the table, or null"),
+    }),
+  },
+  {
+    name: "show_calculator",
+    description:
+      "Draw a small calculator the admin can play with, for what-if and planning questions (forecasts, break-even, pricing, ad budget). Fields are inputs; results are formulas over field keys and earlier result keys with + - * / ^ ( ) and min max round floor ceil abs. A percent field reads as a fraction in formulas (70 → 0.7); a percent result is a fraction too (0.25 shows 25%). Start fields at the shop's real figures when you have them. Example result: {key: 'profit', formula: 'visits * conversion * delivery_rate * basket * margin - ads'}.",
+    input_schema: obj({
+      title: nullable("string", "Short title, or null"),
+      fields: {
+        type: "array",
+        maxItems: 10,
+        items: {
+          type: "object",
+          properties: {
+            key: { type: "string", description: "lowercase_with_underscores" },
+            label: { type: "string" },
+            type: { type: "string", enum: ["number", "percent", "choice"] },
+            value: { type: "number", description: "Starting value; a percent as 70 for 70%" },
+            min: { type: ["number", "null"] },
+            max: { type: ["number", "null"] },
+            step: { type: ["number", "null"] },
+            options: { type: ["array", "null"], items: obj({ label: { type: "string" }, value: { type: "number" } }), description: "Only for choice: 2 to 4 options, each a number used in formulas" },
+          },
+          required: ["key", "label", "type", "value"],
+          additionalProperties: false,
+        },
+      },
+      results: {
+        type: "array",
+        maxItems: 8,
+        items: obj({ key: { type: "string" }, label: { type: "string" }, formula: { type: "string" }, format: { type: "string", enum: ["mad", "number", "percent"] }, highlight: { type: "boolean", description: "true for the one or two results that matter most" } }),
+      },
+      note: nullable("string", "One short line under the calculator (assumptions), or null"),
+    }),
+  },
+  {
     name: "propose_product_copy",
     description:
       "Propose copying an existing product into a new hidden product (photos, descriptions, specifications, colours, prices and purchase price; stock 0) for the admin to edit. Names null keep the original's, marked as a copy; give new names only if the admin stated them.",
@@ -244,6 +325,7 @@ export type ToolContext = {
   photo: string | null;
   cards: AssistantCard[];
   choices: { question: string; options: AssistantChoice[] } | null;
+  views: AssistantView[];
 };
 
 const idList = z.array(z.string().max(40)).max(3);
@@ -418,6 +500,11 @@ const cardResult = (card: AssistantCard) => ({
 /** Runs one tool. Bad input and refused proposals go back to Claude as errors it can correct. */
 export async function runTool(name: string, input: unknown, ctx: ToolContext): Promise<{ content: ResultBlock; isError?: boolean }> {
   const json = (v: unknown) => ({ content: JSON.stringify(v) });
+  const view = (v: AssistantView) => {
+    if (ctx.views.length >= MAX_VIEWS) return { content: `At most ${MAX_VIEWS} views per reply: this one was not shown.`, isError: true };
+    ctx.views.push(v);
+    return json({ shown: true, note: "The admin sees it under your reply: do not repeat its figures in your text." });
+  };
   const card = (c: AssistantCard) => {
     ctx.cards.push(c);
     return json(cardResult(c));
@@ -462,6 +549,20 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
         return json(await salesReport(z.number().int().parse(fields.days)));
       case "list_coupons":
         return json(await listCoupons());
+      case "visitors_report":
+        return json(await visitorsReport(z.number().int().parse(fields.days)));
+      case "finance_report":
+        return json(await financeReport(z.number().int().parse(fields.days)));
+      case "feedback_report":
+        return json(await feedbackReport(z.number().int().parse(fields.days)));
+      case "marketing_report":
+        return json(await marketingReport(z.number().int().parse(fields.days)));
+      case "show_stats":
+        return view({ kind: "stats", ...statsView.parse(input) });
+      case "show_table":
+        return view({ kind: "table", ...tableView.parse(input) });
+      case "show_calculator":
+        return view({ kind: "calculator", ...calculatorView.parse(input) });
       case "propose_product_copy":
         return card(await proposeCopy(copyProposal.parse(input), ctx));
       case "propose_product_settings":

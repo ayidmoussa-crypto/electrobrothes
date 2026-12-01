@@ -9,6 +9,8 @@ import { cancelAssistantAction, confirmAssistantAction, undoAssistantAction, typ
 import { buttonClass } from "@/components/ui/button";
 import type { AssistantCard, AssistantChoice, AssistantReply, AssistantUsageView } from "@/lib/assistant/rules";
 import { greeting, overBudget } from "@/lib/assistant/rules";
+import type { AssistantView } from "@/lib/assistant/views";
+import { AssistantViews, viewNote } from "./AssistantViews";
 import { useAdminTr } from "./AdminLang";
 import { announcePanel, PANEL_EVENT, PANEL_PLACE, type Placement } from "./NotificationsButton";
 
@@ -24,6 +26,7 @@ type Message = {
   images?: string[];
   cards?: AssistantCard[];
   choices?: { question: string; options: AssistantChoice[] } | null;
+  views?: AssistantView[];
   error?: boolean;
 };
 
@@ -53,7 +56,7 @@ function toRequest(messages: Message[]) {
   const lastCard = messages.findLastIndex((m) => m.cards?.length);
   return messages.flatMap((m, i) => {
     if (m.error) return [];
-    const notes = (m.cards ?? []).map(cardNote).join("\n");
+    const notes = [...(m.views ?? []).map(viewNote), ...(m.cards ?? []).map(cardNote)].join("\n");
     const text = [m.text, m.hidden, notes].filter(Boolean).join("\n");
     if (!text) return [];
     return [{ role: m.role, text, closed: i <= lastCard, auto: m.auto, ...(m.id === lastPhoto ? { images: m.images!.map((url) => url.slice(url.indexOf(",") + 1)) } : {}) }];
@@ -259,7 +262,7 @@ export function AssistantWidget({ placement }: { placement: Placement }) {
       if (!res.ok || !data || data.error) {
         added = { id: nextId.current++, role: "assistant", text: res.status === 401 ? tr("سالات الجلسة. دخل من جديد.", "Your session ended. Log in again.") : (data?.error ?? tr("وقع مشكل. عاود جرب.", "Something went wrong. Try again.")), error: true };
       } else {
-        added = { id: nextId.current++, role: "assistant", text: data.reply, cards: data.cards, choices: data.choices };
+        added = { id: nextId.current++, role: "assistant", text: data.reply, cards: data.cards, choices: data.choices, views: data.views };
         setUsage(data.usage);
       }
     } catch {
@@ -337,6 +340,7 @@ export function AssistantWidget({ placement }: { placement: Placement }) {
                 >
                   {m.text}
                 </p>
+                {m.views?.length ? <AssistantViews views={m.views} /> : null}
                 {m.cards?.map((card) => (
                   <ProposalCard key={card.id} card={card} onChange={(s) => setCardStatus(m.id, card.id, s)} />
                 ))}

@@ -1,6 +1,9 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { loadCapital, loadProfit } from "@/lib/finance-data";
 import { TIME_ZONE } from "@/lib/time";
+import { loadVisitors } from "@/lib/visitors-data";
+import { VISIT_RETENTION_DAYS } from "@/lib/visitors";
 
 // What the assistant can look at beyond the catalog: orders, sales and the shop's daily health. Read only.
 
@@ -179,5 +182,117 @@ export async function listCoupons() {
       expires: c.expiresAt ? when.format(c.expiresAt) : null,
       active: c.isActive,
     })),
+  };
+}
+
+// ── Everything else the admin pages show, read only ─────────────────────────────────────────────────────────────
+
+const since = (days: number) => new Date(Date.now() - clampDays(days) * DAY);
+
+/** Visitors, the path to an order, abandoned carts, sources, devices, searches: the visitors page, as data. */
+export async function visitorsReport(days: number) {
+  const v = await loadVisitors({ from: since(Math.min(days, VISIT_RETENTION_DAYS)), until: new Date() });
+  const name = (p: { nameAr: string } | null) => p?.nameAr ?? "(منتج محذوف)";
+  return {
+    note: `Visits are kept ${VISIT_RETENTION_DAYS} days. A session is one visit; an abandoned cart is a visitor who added to cart and placed no order in the period.`,
+    tracking_since: v.trackingSince ? when.format(v.trackingSince) : null,
+    visitors: v.visitors,
+    new_visitors: v.newVisitors,
+    sessions: v.sessions,
+    page_views: v.views,
+    buyers: v.buyers,
+    funnel_sessions: v.funnel,
+    abandoned_carts: { visitors: v.abandoned.visitors, value_mad: v.abandoned.value },
+    abandoned_products: v.abandonedProducts.map((p) => ({ product: name(p.product), visitors: p.visitors, value_mad: p.value })),
+    sources: v.sources,
+    cities: v.cities,
+    devices: v.devices,
+    top_products: v.products.map((p) => ({ product: name(p.product), viewers: p.viewers, added_to_cart: p.adders, orders: p.orders })),
+    searches: v.searches,
+    searches_with_no_result: v.emptySearches,
+    top_pages: v.pages.slice(0, 10),
+    visitors_per_day: v.daily,
+  };
+}
+
+/** Profit of the period against the one before, and where all the money is today: the finance page, as data. */
+export async function financeReport(days: number) {
+  const d = clampDays(days);
+  const now = Date.now();
+  const [period, before, capital] = await Promise.all([
+    loadProfit(new Date(now - d * DAY), new Date(now)),
+    loadProfit(new Date(now - 2 * d * DAY), new Date(now - d * DAY - 1)),
+    loadCapital(),
+  ]);
+  return {
+    note: "Amounts in MAD. A sale counts on its delivery day, a return on the day it came back. netProfit = grossProfit - returnsCost - businessExpenses - stockLoss. Personal expenses are the owner's own and stay out of netProfit.",
+    period_days: d,
+    profit: period,
+    previous_period: before,
+    capital,
+  };
+}
+
+/** Reviews and after-sale support: ratings, what customers complain about, what waits for the owner. */
+export async function feedbackReport(days: number) {
+  const from = since(days);
+  const [ratings, low, waiting, tickets, categories, escalated] = await Promise.all([
+    db.review.groupBy({ by: ["rating"], where: { createdAt: { gte: from }, rejectedAt: null }, _count: true }),
+    db.review.findMany({
+      where: { createdAt: { gte: from }, rating: { lte: 3 }, rejectedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+      select: { rating: true, comment: true, city: true, createdAt: true, product: { select: { nameAr: true } } },
+    }),
+    db.review.count({ where: { isApproved: false, rejectedAt: null } }),
+    db.supportTicket.groupBy({ by: ["status"], where: { createdAt: { gte: from } }, _count: true }),
+    db.supportTicket.groupBy({ by: ["category", "productName"], where: { createdAt: { gte: from } }, _count: true, orderBy: { _count: { id: "desc" } }, take: 10 }),
+    db.supportTicket.findMany({ where: { status: "ESCALATED" }, orderBy: { updatedAt: "desc" }, take: 10, select: { productName: true, summary: true, verdict: true, updatedAt: true } }),
+  ]);
+  const count = ratings.reduce((s, r) => s + r._count, 0);
+  return {
+    reviews: {
+      count,
+      average: count ? Math.round((ratings.reduce((s, r) => s + r.rating * r._count, 0) / count) * 10) / 10 : null,
+      by_stars: Object.fromEntries(ratings.map((r) => [r.rating, r._count])),
+      waiting_approval: waiting,
+      low_ratings: low.map((r) => ({ product: r.product.nameAr, rating: r.rating, comment: r.comment.slice(0, 300), city: r.city, date: when.format(r.createdAt) })),
+    },
+    support: {
+      by_status: Object.fromEntries(tickets.map((t) => [t.status, t._count])),
+      top_problems: categories.map((c) => ({ category: c.category, product: c.productName, cases: c._count })),
+      waiting_for_owner: escalated.map((t) => ({ product: t.productName, summary: t.summary, verdict: t.verdict, updated: when.format(t.updatedAt) })),
+    },
+  };
+}
+
+/** Offers, offer pages, giveaways and the mailing list: what marketing runs and how it does. */
+export async function marketingReport(days: number) {
+  const from = since(days);
+  const [offers, events, landings, giveaways, subscribers, newSubscribers, blacklisted] = await Promise.all([
+    db.offer.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true, isPublished: true, startsAt: true, endsAt: true, product: { select: { nameAr: true } } } }),
+    db.campaignEvent.groupBy({ by: ["offerId", "type"], where: { createdAt: { gte: from } }, _count: true }),
+    db.landingPage.findMany({ select: { publishedAt: true, published: true, template: true, product: { select: { nameAr: true, slug: true } } } }),
+    db.giveaway.findMany({ orderBy: { drawAt: "desc" }, take: 5, select: { titleAr: true, prizeAr: true, prizeValue: true, drawAt: true, drawnAt: true, isPublished: true, _count: { select: { entries: true } } } }),
+    db.emailSubscriber.count(),
+    db.emailSubscriber.count({ where: { createdAt: { gte: from } } }),
+    db.blacklist.count(),
+  ]);
+  const clicks = (offerId: string | null, type: string) => events.find((e) => e.offerId === offerId && e.type === type)?._count ?? 0;
+  return {
+    offers: offers.map((o) => ({
+      name: o.name,
+      product: o.product.nameAr,
+      published: o.isPublished,
+      starts: o.startsAt ? when.format(o.startsAt) : null,
+      ends: o.endsAt ? when.format(o.endsAt) : null,
+      clicks: clicks(o.id, "hero_cta_click"),
+      whatsapp_clicks: clicks(o.id, "whatsapp_click"),
+      order_forms_sent: clicks(o.id, "order_form_submit"),
+    })),
+    offer_pages: landings.map((l) => ({ product: l.product.nameAr, live: !!l.published, published: l.publishedAt ? when.format(l.publishedAt) : null, template: l.template })),
+    giveaways: giveaways.map((g) => ({ title: g.titleAr, prize: g.prizeAr, prize_value_mad: g.prizeValue, draw: when.format(g.drawAt), drawn: !!g.drawnAt, published: g.isPublished, entries: g._count.entries })),
+    email_subscribers: { total: subscribers, new_in_period: newSubscribers },
+    blacklisted_phones: blacklisted,
   };
 }

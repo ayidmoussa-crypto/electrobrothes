@@ -1,4 +1,5 @@
 import { TIME_ZONE } from "@/lib/time";
+import type { AssistantView } from "./views";
 
 // Pure rules of the admin assistant (no database, no network), so they can be tested directly.
 
@@ -171,6 +172,7 @@ export type AssistantReply = {
   model: string;
   cards: AssistantCard[];
   choices: { question: string; options: AssistantChoice[] } | null;
+  views: AssistantView[];
   usage: AssistantUsageView;
 };
 
