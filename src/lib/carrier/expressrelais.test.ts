@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildCreateOrder, createErClient, mapErStatus, parseBulkCreated, relayFromEnv, shipmentFromStatus, toErMobile } from "./expressrelais";
+import { buildCreateOrder, createErClient, mapErStatus, parcelContents, parseBulkCreated, relayFromEnv, shipmentFromStatus, toErMobile } from "./expressrelais";
 
 const pickup = { cityPickup: "CASABLANCA", addressPickup: "12 rue X", contactPickup: "Shop", contactPickupPhone: "0522300900" };
 const defaults = { weightParcel: 1, openParcel: "NOT_ALLOWED" as const };
@@ -25,6 +25,28 @@ test("builds the order body", () => {
   assert.equal(r.body.cashOnDelivery, 350);
   assert.equal(r.body.idLocalityDelivery, 3);
   assert.equal(r.body.draft, true);
+});
+
+const item = (name: string, variant: string | null = null, quantity = 1) => ({ name, variant, quantity });
+
+test("the ticket names every product with its quantity and colour", () => {
+  assert.equal(parcelContents([item("QCY T13 Pro earbuds", "Black")]), "1x QCY T13 Pro earbuds Black");
+  assert.equal(
+    parcelContents([item("QCY T13 Pro earbuds", "Black"), item("Anker Zolo 30W charger (EU plug)"), item("LDNIO  Lightning", "White", 2)]),
+    "1x QCY T13 Pro earbuds Black + 1x Anker Zolo 30W charger (EU plug) + 2x LDNIO Lightning White",
+  );
+  assert.equal(parcelContents([]), "Order");
+});
+
+test("a long parcel shortens the names, never the quantities or colours", () => {
+  const s = parcelContents([item("Anker Zolo 30W charger (EU plug)"), item("Anker Lightning cable (Flow, 3 ft)", "Black", 2), item("Haylou Watch 2 Pro smartwatch", "White")]);
+  assert.equal(s, "1x Anker Zolo 30W (EU plug) + 2x Anker Lightning (Flow, 3 ft) Black + 1x Haylou Watch 2 Pro White");
+  const five = parcelContents(Array.from({ length: 5 }, (_, i) => item(`Brand${i} some very long product model name`, "Black", i + 1)));
+  assert.ok(five.length <= 100);
+  for (let i = 0; i < 5; i++) assert.match(five, new RegExp(`${i + 1}x Brand${i}[^+]* Black`));
+  const many = parcelContents(Array.from({ length: 20 }, () => item("Some product name", "Black")));
+  assert.ok(many.length <= 100);
+  assert.match(many, /\+ \d+ MORE$/);
 });
 
 test("refuses bad phone, big COD", () => {

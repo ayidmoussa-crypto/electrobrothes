@@ -31,6 +31,33 @@ export type ErDefaults = { weightParcel: number; openParcel: "ALLOWED" | "NOT_AL
 
 const cut = (s: string, n: number) => s.trim().slice(0, n);
 
+/** Longest product description sent. Their manual gives no limit; 100 is what has been accepted so far. */
+const PRODUCT_NAME_MAX = 100;
+/** Words the parcel can do without when space is short: the brand and model say enough. */
+const GENERIC = /\b(true|wireless|bluetooth|earbuds|headphones|charger|cable|smartwatch)\b/gi;
+const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/**
+ * Everything in the parcel, for the carrier's ticket: "2x QCY T13 Pro earbuds Black + 1x Anker Zolo 20W charger".
+ * When it is too long the names get shorter, never the quantities or colours, so it can still be packed from.
+ */
+export function parcelContents(items: { name: string; variant: string | null; quantity: number }[], max = PRODUCT_NAME_MAX): string {
+  if (!items.length) return "Order";
+  const write = (names: string[]) => items.slice(0, names.length).map((i, n) => tidy(`${i.quantity}x ${names[n]} ${i.variant ?? ""}`)).join(" + ");
+  let names = items.map((i) => tidy(i.name));
+  if (write(names).length > max) names = names.map((n) => tidy(n.replace(GENERIC, "")) || n);
+  // Still too long: the longest name loses a letter at a time.
+  while (write(names).length > max) {
+    const longest = names.reduce((best, n, i) => (n.length > names[best].length ? i : best), 0);
+    if (names[longest].length <= 8) break;
+    names[longest] = names[longest].slice(0, -1).trimEnd();
+  }
+  // A very big order: list what fits and say how many products are missing, so nobody packs half of it.
+  const listed = () => `${write(names)}${names.length < items.length ? ` + ${items.length - names.length} MORE` : ""}`;
+  while (listed().length > max && names.length > 1) names = names.slice(0, -1);
+  return cut(listed(), max);
+}
+
 /** The body of POST /createAioOrder for one order, or the reason it cannot be sent. */
 export function buildCreateOrder(
   o: ErOrderInput,
@@ -61,7 +88,7 @@ export function buildCreateOrder(
       cashOnDelivery: Math.max(0, Math.round(o.cod)),
       weightParcel: defaults.weightParcel,
       openParcel: defaults.openParcel,
-      productName: cut(o.productName, 100),
+      productName: cut(o.productName, PRODUCT_NAME_MAX),
       ...(o.notes ? { commentParcel: cut(o.notes, 100) } : {}),
       draft: opts.draft === true,
     },

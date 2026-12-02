@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin, requireStaff } from "@/lib/admin";
 import { adminTr, type Tr } from "@/lib/admin-lang";
+import { parcelContents } from "@/lib/carrier/expressrelais";
 import { erEnvOf, sendToExpressRelais, syncExpressRelais } from "@/lib/carrier/expressrelais-send";
 import { CARRIER_STATUSES } from "@/lib/carrier/status";
 import { db } from "@/lib/db";
@@ -105,23 +106,20 @@ export async function assignCarrier(input: { orderIds: string[]; carrierId: stri
   const ready = results.filter((r) => r.ok).map((r) => r.id);
   if (erEnvOf(carrier.apiBaseUrl) && ready.length) {
     // Express Relais is connected: each order is created there, and its parcel number saved here.
-    const rows = await db.order.findMany({ where: { id: { in: ready } }, include: { items: true } });
+    const rows = await db.order.findMany({ where: { id: { in: ready } }, include: { items: { orderBy: { id: "asc" }, include: { variant: { select: { colorEn: true, storage: true } } } } } });
     const sent = await sendToExpressRelais(
       carrier,
-      rows.map((r) => {
-        const first = r.items[0];
-        const count = r.items.reduce((s, i) => s + i.quantity, 0);
-        return {
-          number: r.number,
-          customerName: r.customerName,
-          phone: r.phone,
-          cityName: r.cityName,
-          address: r.address,
-          notes: r.notes,
-          cod: r.prepaidAt ? 0 : r.total,
-          productName: first ? `${first.nameEn}${first.variantLabel ? ` ${first.variantLabel}` : ""}${count > 1 ? ` (+${count - 1})` : ""}` : "Order",
-        };
-      }),
+      rows.map((r) => ({
+        number: r.number,
+        customerName: r.customerName,
+        phone: r.phone,
+        cityName: r.cityName,
+        address: r.address,
+        notes: r.notes,
+        cod: r.prepaidAt ? 0 : r.total,
+        // The whole parcel, so it can be packed from the printed ticket. Colours in English like the names; the saved label if the colour is gone.
+        productName: parcelContents(r.items.map((i) => ({ name: i.nameEn, variant: [i.variant?.colorEn, i.variant?.storage].filter(Boolean).join(" ") || i.variantLabel, quantity: i.quantity }))),
+      })),
     );
     for (const r of rows) {
       const outcome = sent.get(r.number);
