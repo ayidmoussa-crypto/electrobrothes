@@ -11,7 +11,7 @@ import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { getBundle, getBundleSlugs } from "@/lib/bundles-data";
 import { formatMAD } from "@/lib/money";
-import { absoluteUrl, pageMetadata } from "@/lib/seo";
+import { absoluteUrl, pageMetadata, SITE_NAME } from "@/lib/seo";
 import { shareImageUrl } from "@/lib/seo-content/rules";
 import { getCheckoutConfig } from "@/lib/store-config";
 
@@ -60,6 +60,8 @@ export default async function BundlePage({ params }: PageProps<"/[locale]/bundle
           description: tagline || bundle.items.map((i) => (ar ? i.nameAr : i.nameEn)).join(" + "),
           image: bundle.image ?? bundle.items.find((i) => i.image)?.image?.url,
           url: absoluteUrl(locale, `/bundles/${bundle.slug}`),
+          // The shop puts the pack together, so the pack is its own; Google asks every product for a brand or a GTIN.
+          brand: { "@type": "Brand", name: SITE_NAME },
           offers: {
             "@type": "Offer",
             price: bundle.price,
