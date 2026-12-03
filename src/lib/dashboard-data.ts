@@ -93,13 +93,14 @@ export async function dashboardData(
       SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ}, 'YYYY-MM-DD') AS day, count(*)::int AS count
       FROM "Order" WHERE "createdAt" >= ${prevFrom} AND "createdAt" <= ${until} GROUP BY 1`,
     // Best products of the period: units delivered and sent back, money in, purchase cost of what was delivered.
+    // An order's discount (agreed prices included) comes off its lines in proportion.
     db.$queryRaw<ProductRow[]>`
       SELECT p."id", p."nameAr", p."nameEn",
         (SELECT pi."url" FROM "ProductImage" pi WHERE pi."productId" = p."id" ORDER BY pi."sortOrder" LIMIT 1) AS image,
         COALESCE(round(avg(oi."unitPrice") FILTER (WHERE o."status" = 'DELIVERED')), round(avg(oi."unitPrice")))::int AS price,
         COALESCE(sum(oi."quantity") FILTER (WHERE o."status" = 'DELIVERED'), 0)::int AS delivered,
         COALESCE(sum(oi."quantity") FILTER (WHERE o."status" IN ('RETURNING', 'RETURNED')), 0)::int AS returned,
-        COALESCE(sum(oi."unitPrice" * oi."quantity") FILTER (WHERE o."status" = 'DELIVERED'), 0)::int AS revenue,
+        COALESCE(round(sum(oi."unitPrice" * oi."quantity" * (1 - o."discount"::numeric / NULLIF(o."subtotal", 0))) FILTER (WHERE o."status" = 'DELIVERED')), 0)::int AS revenue,
         COALESCE(sum(COALESCE(oi."unitCost", 0) * oi."quantity") FILTER (WHERE o."status" = 'DELIVERED'), 0)::int AS cost,
         COALESCE(bool_or(oi."unitCost" IS NULL) FILTER (WHERE o."status" = 'DELIVERED'), false) AS "missingCost"
       FROM "OrderItem" oi

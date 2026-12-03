@@ -5,10 +5,11 @@ import { useActionState, useState } from "react";
 import { updateOrderItems, type ActionState } from "@/app/actions/admin-orders";
 import { buttonClass } from "@/components/ui/button";
 import { submitKeepingValues } from "@/lib/forms";
-import { manualTotals } from "@/lib/manual-order";
+import { billedLines, manualTotals, priceCut, typedDiscount } from "@/lib/manual-order";
 import { formatMAD } from "@/lib/money";
 import { useAdminTr } from "./AdminLang";
 import { OrderLinesPicker, type OrderLine, type PickVariant } from "./OrderLinesPicker";
+import { OrderProfit } from "./OrderProfit";
 import { FormMessage, inputClass, L } from "./ui";
 
 /**
@@ -22,6 +23,7 @@ export function EditOrderItems({
   held,
   shippingFee,
   discount: initialDiscount,
+  fees,
 }: {
   orderId: string;
   variants: PickVariant[];
@@ -29,16 +31,21 @@ export function EditOrderItems({
   held: Record<string, number>;
   shippingFee: number;
   discount: number;
+  /** What decides the carrier's cut; the owner only, with the purchase prices: no profit is shown without it. */
+  fees?: { cityFee: number; carrierFee: number | null };
 }) {
   const { tr, lang } = useAdminTr();
   const mad = (v: number) => formatMAD(v, lang);
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState<ActionState, FormData>(updateOrderItems, {});
   const [lines, setLines] = useState(initial);
-  const [discount, setDiscount] = useState(initialDiscount);
+  const [extra, setExtra] = useState(initialDiscount);
   const [shipping, setShipping] = useState(shippingFee);
   const num = (s: string) => Math.max(0, Math.floor(Number(s) || 0));
-  const totals = manualTotals(lines, shipping, discount);
+  // Prices lowered on the lines fill the discount on their own, next to what is typed there.
+  const discount = priceCut(lines) + extra;
+  const billed = billedLines(lines);
+  const totals = manualTotals(billed, shipping, discount);
 
   if (!open) {
     return (
@@ -51,14 +58,20 @@ export function EditOrderItems({
   return (
     <form action={action} onSubmit={(e) => submitKeepingValues(e, action)} className="mt-4 rounded-xl border border-warm-200 p-4">
       <input type="hidden" name="orderId" value={orderId} />
-      <input type="hidden" name="items" value={JSON.stringify(lines)} />
+      <input type="hidden" name="items" value={JSON.stringify(billed)} />
       <OrderLinesPicker variants={variants} lines={lines} onChange={setLines} held={held} />
       <div className="mt-4 grid grid-cols-2 gap-3 border-t border-warm-200 pt-4">
         <L label={tr("الخصم (درهم)", "Discount (MAD)")}>
-          <input name="discount" type="number" min={0} value={discount} onChange={(e) => setDiscount(num(e.target.value))} className={inputClass} />
+          <input name="discount" type="number" min={0} value={discount || ""}
+            placeholder="0"
+            onChange={(e) => {
+              const next = typedDiscount(lines, num(e.target.value));
+              setLines(next.lines);
+              setExtra(next.extra);
+            }} className={inputClass} />
         </L>
         <L label={tr("التوصيل (درهم)", "Delivery (MAD)")}>
-          <input name="shippingFee" type="number" min={0} value={shipping} onChange={(e) => setShipping(num(e.target.value))} className={inputClass} />
+          <input name="shippingFee" type="number" min={0} value={shipping || ""} placeholder="0" onChange={(e) => setShipping(num(e.target.value))} className={inputClass} />
         </L>
       </div>
       <dl className="mt-3 flex flex-col gap-1 text-sm">
@@ -72,6 +85,9 @@ export function EditOrderItems({
         </div>
       </dl>
       {totals.total === null ? <p className="mt-2 text-sm font-medium text-danger">{tr("الخصم أكبر من ثمن المنتجات.", "The discount is larger than the products' price.")}</p> : null}
+      {fees && lines.length && totals.total !== null ? (
+        <OrderProfit bargaining order={{ ...fees, total: totals.total, shippingFee: shipping, items: lines.map((l) => ({ unitCost: variants.find((v) => v.id === l.variantId)?.cost ?? null, quantity: l.qty })) }} />
+      ) : null}
       {Object.keys(held).length ? <p className="mt-2 text-xs text-warm-600">{tr("الطلب مؤكَّد: القطع اللي زدتي كتنقص من المخزون، واللي حيدتي كترجع ليه.", "The order is confirmed: pieces you add come off the stock, and pieces you remove go back.")}</p> : null}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending || !lines.length || totals.total === null} className={buttonClass({})}>

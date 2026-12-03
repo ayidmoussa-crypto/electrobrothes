@@ -6,7 +6,7 @@ import { requireStaff } from "@/lib/admin";
 import { adminTr } from "@/lib/admin-lang";
 import { db } from "@/lib/db";
 import { formatMoroccanPhone, normalizeMoroccanPhone } from "@/lib/phone";
-import { colorLabel } from "@/lib/stock";
+import { colorLabel, effectiveCost } from "@/lib/stock";
 import { adminTitle } from "@/lib/admin-title";
 
 export const generateMetadata = () => adminTitle("إضافة طلب", "New order");
@@ -27,8 +27,9 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
         colorAr: true,
         colorHex: true,
         storage: true,
+        costPrice: true,
         productId: true,
-        product: { select: { nameAr: true, nameEn: true, images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } } } },
+        product: { select: { costPrice: true, nameAr: true, nameEn: true, images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } } } },
       },
       orderBy: [{ product: { nameAr: "asc" } }, { sortOrder: "asc" }],
     }),
@@ -58,6 +59,8 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
           price: v.price,
           stock: v.stock,
           image: v.product.images[0]?.url ?? null,
+          // Purchase prices never reach an agent's browser.
+          ...(agent ? {} : { cost: effectiveCost(v.costPrice, v.product.costPrice) }),
         }))}
         cities={cities.map((c) => ({ id: c.id, name: ar ? c.nameAr : c.nameEn, fee: c.shippingFee }))}
         freeThreshold={settings?.freeShippingThreshold ?? 1000}

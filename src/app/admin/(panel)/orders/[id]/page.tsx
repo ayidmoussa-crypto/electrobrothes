@@ -7,7 +7,8 @@ import { addShipmentEvent, addToBlacklist, saveShipment } from "@/app/actions/ad
 import { ActionForm } from "@/components/admin/ActionForm";
 import { EditOrderInfo } from "@/components/admin/EditOrderInfo";
 import { EditOrderItems } from "@/components/admin/EditOrderItems";
-import { colorLabel } from "@/lib/stock";
+import { colorLabel, effectiveCost } from "@/lib/stock";
+import { OrderProfit } from "@/components/admin/OrderProfit";
 import { PaymentMenu, StatusMenu, WhatsAppConfirm } from "@/components/admin/OrderRowMenus";
 import { orderWhatsappHref } from "@/lib/order-whatsapp-href";
 import { StatusButtons, type StatusOption } from "@/components/admin/StatusButtons";
@@ -74,7 +75,7 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
   const pickable = editable
     ? await db.variant.findMany({
         where: { OR: [{ product: { isActive: true } }, { id: { in: order.items.flatMap((i) => (i.variantId ? [i.variantId] : [])) } }] },
-        select: { id: true, sku: true, price: true, stock: true, colorAr: true, colorHex: true, storage: true, productId: true, product: { select: { nameAr: true, nameEn: true, images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } } } } },
+        select: { id: true, sku: true, price: true, stock: true, colorAr: true, colorHex: true, storage: true, costPrice: true, productId: true, product: { select: { costPrice: true, nameAr: true, nameEn: true, images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } } } } },
         orderBy: [{ product: { nameAr: "asc" } }, { sortOrder: "asc" }],
       })
     : [];
@@ -83,8 +84,11 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
   const trackUrl = trackingLink(carrier?.trackingUrl, order.trackingNumber);
   const prepaid = order.prepaidAt !== null;
   const expected = expectedFromCarrier({ ...order, cityFee: order.city.shippingFee, prepaid });
-  // Cost of the goods in this order, when every line's purchase price is known.
-  const goodsCost = order.items.every((i) => i.unitCost !== null) ? order.items.reduce((s, i) => s + (i.unitCost ?? 0) * i.quantity, 0) : null;
+  const fees = { cityFee: order.city.shippingFee, carrierFee: order.carrierFee };
+  // Nothing was earned on an order that was cancelled or sent back.
+  const earns = !["CANCELLED", "RETURNING", "RETURNED"].includes(order.status);
+  // A line already in the order keeps the purchase price it was saved with.
+  const savedCost = new Map(order.items.map((i) => [i.variantId, i.unitCost]));
   const shippable = order.status === "CONFIRMED" || order.status === "SHIPPING" || order.status === "DELIVERED";
   const nextSteps = allowedNext(order.status).filter((to) => !agent || agentMayMove(order.status, to));
 
@@ -224,13 +228,10 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
                   <dd>{mad(cashToCollect(order.total, prepaid))}</dd>
                 </div>
               ) : null}
-              {agent ? null : (
-                <div className="mt-2 flex justify-between border-t border-warm-200 pt-2">
-                  <dt className="text-warm-600">{tr("تكلفة السلعة (لك فقط)", "Cost of goods (only you see this)")}</dt>
-                  <dd>{goodsCost === null ? tr("ثمن الشراء ناقص", "Purchase price missing") : mad(goodsCost)}</dd>
-                </div>
-              )}
             </dl>
+            {agent || !earns ? null : (
+              <OrderProfit order={{ ...fees, total: order.total, shippingFee: order.shippingFee, items: order.items.map((i) => ({ unitCost: i.unitCost, quantity: i.quantity })) }} />
+            )}
             {editable && order.items.every((i) => i.variantId) ? (
               <EditOrderItems
                 key={order.updatedAt.getTime()}
@@ -245,11 +246,13 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
                   price: v.price,
                   stock: v.stock,
                   image: v.product.images[0]?.url ?? null,
+                  ...(agent ? {} : { cost: savedCost.has(v.id) ? savedCost.get(v.id) : effectiveCost(v.costPrice, v.product.costPrice) }),
                 }))}
-                lines={order.items.map((i) => ({ variantId: i.variantId!, qty: i.quantity, unitPrice: i.unitPrice }))}
+                lines={order.items.map((i) => ({ variantId: i.variantId!, qty: i.quantity, unitPrice: i.unitPrice, listPrice: i.unitPrice }))}
                 held={order.stockDeducted ? Object.fromEntries(order.items.map((i) => [i.variantId!, i.quantity])) : {}}
                 shippingFee={order.shippingFee}
                 discount={order.discount}
+                fees={agent ? undefined : fees}
               />
             ) : open && order.trackingNumber ? (
               <p className="mt-3 rounded-lg bg-warm-100 p-3 text-xs text-warm-600">

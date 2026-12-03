@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changePct, computeCapital, computeProfit, entryValues, expectedFromCarrier, goodsOnTheRoad, profitTrend, trendBuckets, type ProfitInput } from "./finance";
+import { changePct, computeCapital, computeProfit, entryValues, expectedFromCarrier, goodsOnTheRoad, orderProfit, profitTrend, trendBuckets, type ProfitInput } from "./finance";
 
 test("a mistaken entry is cancelled from the capital at its own price, the latest entry first", () => {
   const at = (d: number) => new Date(Date.UTC(2026, 10, d));
@@ -216,4 +216,14 @@ test("capital: cash, position and the result of the whole business", () => {
 test("capital with nothing invested has no percentage", () => {
   const zero = { injections: 0, withdrawals: 0, openingStockValue: 0, purchases: 0, codReceived: 0, businessExpenses: 0, personalExpenses: 0, inventoryValue: 0, goodsInTransit: 0, owedByCarrier: 0 };
   assert.equal(computeCapital(zero).resultPct, null);
+});
+
+test("one order's profit: total minus goods and the carrier, unknown without a purchase price", () => {
+  const o = { total: 450, carrierFee: null, shippingFee: 20, cityFee: 20, items: [{ unitCost: 240, quantity: 1 }, { unitCost: 35, quantity: 2 }] };
+  assert.deepEqual(orderProfit(o), { cost: 310, net: 120 });
+  // Free delivery: the shop pays the city's price.
+  assert.equal(orderProfit({ ...o, shippingFee: 0 }).net, 120);
+  // Sold at the shop: no carrier.
+  assert.equal(orderProfit({ ...o, shippingFee: 0, carrierFee: 0 }).net, 140);
+  assert.deepEqual(orderProfit({ ...o, items: [{ unitCost: null, quantity: 1 }] }), { cost: null, net: null });
 });

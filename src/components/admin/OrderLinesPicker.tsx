@@ -8,8 +8,9 @@ import { formatMAD } from "@/lib/money";
 import { useAdminTr } from "./AdminLang";
 import { inputClass, L } from "./ui";
 
-export type PickVariant = { id: string; productId: string; name: string; label: string | null; colorHex: string | null; sku: string; price: number; stock: number; image: string | null };
-export type OrderLine = { variantId: string; qty: number; unitPrice: number };
+export type PickVariant = { id: string; productId: string; name: string; label: string | null; colorHex: string | null; sku: string; price: number; stock: number; image: string | null; /** Purchase price, sent to the owner only. */ cost?: number | null };
+/** `listPrice`: the price before bargaining; going under it counts as a discount. */
+export type OrderLine = { variantId: string; qty: number; unitPrice: number; listPrice: number };
 
 /**
  * The products of an order being typed in or changed: search, colour, quantity, agreed price, remove.
@@ -38,7 +39,7 @@ export function OrderLinesPicker({ variants, lines, onChange, held = {} }: { var
   const nextOf = (group: PickVariant[]) => group.find((v) => free(v) > 0 && !lines.some((l) => l.variantId === v.id));
   const add = (group: PickVariant[]) => {
     const v = nextOf(group);
-    if (v) onChange([...lines, { variantId: v.id, qty: 1, unitPrice: v.price }]);
+    if (v) onChange([...lines, { variantId: v.id, qty: 1, unitPrice: v.price, listPrice: v.price }]);
     setQuery("");
   };
   const patch = (id: string, change: Partial<OrderLine>) => onChange(lines.map((l) => (l.variantId === id ? { ...l, ...change } : l)));
@@ -137,12 +138,12 @@ export function OrderLinesPicker({ variants, lines, onChange, held = {} }: { var
                             disabled={free(s) < 1 || taken}
                             onClick={() =>
                               onChange(
-                                lines.map((x) =>
-                                  x.variantId === v.id
-                                    ? // A price agreed by hand is kept; the shop price follows the colour.
-                                      { variantId: s.id, qty: Math.min(x.qty, free(s)), unitPrice: x.unitPrice === v.price ? s.price : x.unitPrice }
-                                    : x,
-                                ),
+                                lines.map((x) => {
+                                  if (x.variantId !== v.id) return x;
+                                  // A price agreed by hand is kept; the shop price follows the colour.
+                                  const listPrice = x.listPrice === v.price ? s.price : x.listPrice;
+                                  return { variantId: s.id, qty: Math.min(x.qty, free(s)), listPrice, unitPrice: x.unitPrice === x.listPrice ? listPrice : x.unitPrice };
+                                }),
                               )
                             }
                             className={`grid size-8 cursor-pointer place-items-center rounded-full border-2 transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
@@ -168,7 +169,12 @@ export function OrderLinesPicker({ variants, lines, onChange, held = {} }: { var
                   </button>
                 </span>
                 <L label={tr("الثمن", "Price")} className="w-24">
-                  <input type="number" min={0} value={l.unitPrice} onChange={(e) => patch(l.variantId, { unitPrice: num(e.target.value) })} className={inputClass} />
+                  <input type="number" min={0} value={l.unitPrice || ""} placeholder="0" onChange={(e) => patch(l.variantId, { unitPrice: num(e.target.value) })} className={inputClass} />
+                  {l.unitPrice < l.listPrice ? (
+                    <span className="text-xs text-warm-600">
+                      {tr("بدل", "Was")} <s>{mad(l.listPrice)}</s>
+                    </span>
+                  ) : null}
                 </L>
                 <button type="button" aria-label={tr(`حيد ${v.name}`, `Remove ${v.name}`)} onClick={() => onChange(lines.filter((x) => x.variantId !== l.variantId))} className={buttonClass({ variant: "ghost", size: "icon" })}>
                   <Trash2 className="size-4" aria-hidden="true" />

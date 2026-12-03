@@ -11,9 +11,10 @@ import { useActionState, useState } from "react";
 import { createOrderByHand, type ActionState } from "@/app/actions/admin-orders";
 import { buttonClass } from "@/components/ui/button";
 import { submitKeepingValues } from "@/lib/forms";
-import { MANUAL_SOURCES, MANUAL_SOURCES_EN, manualTotals, START_AS, START_AS_EN, suggestedShipping } from "@/lib/manual-order";
+import { billedLines, MANUAL_SOURCES, MANUAL_SOURCES_EN, manualTotals, priceCut, START_AS, START_AS_EN, suggestedShipping, typedDiscount } from "@/lib/manual-order";
 import { useAdminTr } from "./AdminLang";
 import { formatMAD } from "@/lib/money";
+import { OrderProfit } from "./OrderProfit";
 import { FormMessage, inputClass, L, Panel } from "./ui";
 
 type StartAs = keyof typeof START_AS;
@@ -48,7 +49,7 @@ export function ManualOrderForm({
   const mad = (v: number) => formatMAD(v, lang);
   const [lines, setLines] = useState<OrderLine[]>([]);
   const [cityId, setCityId] = useState("");
-  const [discount, setDiscount] = useState(0);
+  const [extra, setExtra] = useState(0);
   // Follows the city and the free-delivery rule until the owner types an agreed fee.
   const [shippingTyped, setShippingTyped] = useState<number | null>(null);
   const [startAs, setStartAs] = useState<StartAs>(shopSale ? "DELIVERED" : "CONFIRMED");
@@ -77,17 +78,20 @@ export function ManualOrderForm({
     setKnown(found ?? null);
   };
 
-  const subtotal = lines.reduce((s, l) => s + l.unitPrice * l.qty, 0);
+  // Prices lowered on the lines fill the discount on their own, next to what is typed there.
+  const discount = priceCut(lines) + extra;
+  const billed = billedLines(lines);
+  const subtotal = billed.reduce((s, l) => s + l.unitPrice * l.qty, 0);
   const city = cities.find((c) => c.id === cityId);
   // Sold at the shop: nothing to deliver.
   const shipping = inShop ? 0 : (shippingTyped ?? (city && lines.length ? suggestedShipping(subtotal, discount, city.fee, freeThreshold) : 0));
-  const totals = manualTotals(lines, shipping, discount);
+  const totals = manualTotals(billed, shipping, discount);
 
   const num = (s: string) => Math.max(0, Math.floor(Number(s) || 0));
 
   return (
     <form action={action} onSubmit={(e) => submitKeepingValues(e, action)} className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-      <input type="hidden" name="items" value={JSON.stringify(lines)} />
+      <input type="hidden" name="items" value={JSON.stringify(billed)} />
       <div className="flex flex-col gap-6">
         {agent ? null : (
           <fieldset>
@@ -188,13 +192,19 @@ export function ManualOrderForm({
       <Panel title={tr("الملخص", "Summary")} className="h-fit lg:sticky lg:top-40">
         <div className={`grid gap-3 ${inShop ? "" : "grid-cols-2"}`}>
           <L label={tr("الخصم (درهم)", "Discount (MAD)")}>
-            <input name="discount" type="number" min={0} value={discount} onChange={(e) => setDiscount(num(e.target.value))} className={inputClass} />
+            <input name="discount" type="number" min={0} value={discount || ""}
+              placeholder="0"
+              onChange={(e) => {
+                const next = typedDiscount(lines, num(e.target.value));
+                setLines(next.lines);
+                setExtra(next.extra);
+              }} className={inputClass} />
           </L>
           {inShop ? (
             <input type="hidden" name="shippingFee" value={0} />
           ) : (
             <L label={tr("التوصيل (درهم)", "Delivery (MAD)")}>
-              <input name="shippingFee" type="number" min={0} value={shipping} onChange={(e) => setShippingTyped(num(e.target.value))} className={inputClass} />
+              <input name="shippingFee" type="number" min={0} value={shipping || ""} placeholder="0" onChange={(e) => setShippingTyped(num(e.target.value))} className={inputClass} />
             </L>
           )}
         </div>
@@ -209,6 +219,20 @@ export function ManualOrderForm({
           </div>
         </dl>
         {totals.total === null ? <p className="mt-2 text-sm font-medium text-danger">{tr("الخصم أكبر من ثمن المنتجات.", "The discount is larger than the products' price.")}</p> : null}
+        {!agent && lines.length && totals.total !== null ? (
+          <OrderProfit
+            bargaining
+            noCity={!inShop && !city}
+            order={{
+              total: totals.total,
+              // Sold at the shop: no carrier at all.
+              carrierFee: inShop ? 0 : null,
+              shippingFee: shipping,
+              cityFee: city?.fee ?? 0,
+              items: lines.map((l) => ({ unitCost: variants.find((v) => v.id === l.variantId)?.cost ?? null, quantity: l.qty })),
+            }}
+          />
+        ) : null}
         {inShop ? (
           <>
             <input type="hidden" name="startAs" value="DELIVERED" />

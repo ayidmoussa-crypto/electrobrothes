@@ -66,6 +66,12 @@ export type FinanceOrder = FeeOrder & { items: { unitCost: number | null; quanti
  */
 export const deliveryFee = (o: FeeOrder) => o.carrierFee ?? (o.shippingFee || o.cityFee);
 
+/** What one order earns: the total minus its goods and the carrier's cut, like the finance page. Null while a purchase price is missing. */
+export function orderProfit(o: FinanceOrder) {
+  const cost = o.items.some((i) => i.unitCost === null) ? null : o.items.reduce((s, i) => s + i.unitCost! * i.quantity, 0);
+  return { cost, net: cost === null ? null : o.total - cost - deliveryFee(o) };
+}
+
 /** A refused parcel costs the shop nothing, unless a fee was typed on the order. */
 export const returnFee = (o: Pick<FeeOrder, "carrierFee">) => o.carrierFee ?? 0;
 

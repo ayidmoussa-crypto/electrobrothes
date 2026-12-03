@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodeTouch, SHOP_CHANNEL } from "./attribution";
-import { IN_SHOP_ADDRESS, manualOrderInput, manualTotals, orderSourceLabel, suggestedShipping } from "./manual-order";
+import { billedLines, IN_SHOP_ADDRESS, manualOrderInput, manualTotals, orderSourceLabel, priceCut, suggestedShipping, typedDiscount } from "./manual-order";
 
 const valid = {
   items: JSON.stringify([{ variantId: "v1", qty: 2, unitPrice: 150 }]),
@@ -59,6 +59,24 @@ test("a shop sale never carries a delivery fee and reads as the shop", () => {
 
 test("totals with an agreed price, discount and delivery", () => {
   assert.deepEqual(manualTotals([{ unitPrice: 150, qty: 2 }], 30, 50), { subtotal: 300, shippingFee: 30, discount: 50, total: 280 });
+});
+
+const line = (variantId: string, listPrice: number, unitPrice: number, qty = 1) => ({ variantId, listPrice, unitPrice, qty });
+
+test("a lowered price becomes a discount and the customer pays the same", () => {
+  const lines = [line("a", 350, 350), line("b", 80, 50, 2), line("c", 220, 250)];
+  assert.equal(priceCut(lines), 60);
+  const billed = billedLines(lines);
+  assert.deepEqual(billed.map((l) => l.unitPrice), [350, 80, 250]);
+  assert.equal(manualTotals(billed, 20, priceCut(lines)).total, 350 + 100 + 250 + 20);
+});
+
+test("a typed discount adds to the cuts, or replaces them when smaller", () => {
+  const lines = [line("b", 80, 50)];
+  assert.deepEqual(typedDiscount(lines, 40), { lines, extra: 10 });
+  const smaller = typedDiscount(lines, 5);
+  assert.equal(smaller.lines[0].unitPrice, 80);
+  assert.equal(priceCut(smaller.lines) + smaller.extra, 5);
 });
 
 test("a discount bigger than the goods has no total", () => {

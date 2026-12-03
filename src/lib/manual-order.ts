@@ -77,6 +77,22 @@ export function manualTotals(items: { unitPrice: number; qty: number }[], shippi
   return { subtotal, shippingFee, discount, total: discount > subtotal ? null : subtotal - discount + shippingFee };
 }
 
+/** A line whose agreed price may be below the price it started from. */
+type CutLine = { qty: number; unitPrice: number; listPrice: number };
+
+/** What the prices changed by hand take off. A raised price is not a discount. */
+export const priceCut = (lines: CutLine[]) => lines.reduce((s, l) => s + Math.max(0, l.listPrice - l.unitPrice) * l.qty, 0);
+
+/** The lines as the order keeps them: a lowered price goes back to full, its cut being inside the discount. */
+export const billedLines = <T extends CutLine & { variantId: string }>(lines: T[]) =>
+  lines.map((l) => ({ variantId: l.variantId, qty: l.qty, unitPrice: Math.max(l.unitPrice, l.listPrice) }));
+
+/** The discount typed as one figure. Below what the lowered prices already take off, those prices go back to full. */
+export function typedDiscount<T extends CutLine>(lines: T[], discount: number): { lines: T[]; extra: number } {
+  const cut = priceCut(lines);
+  return discount >= cut ? { lines, extra: discount - cut } : { lines: lines.map((l) => ({ ...l, unitPrice: Math.max(l.unitPrice, l.listPrice) })), extra: discount };
+}
+
 /** The same delivery rule as the shop, as the starting value the owner can change. */
 export const suggestedShipping = (subtotal: number, discount: number, cityFee: number, freeThreshold: number) => (subtotal - discount >= freeThreshold ? 0 : cityFee);
 
