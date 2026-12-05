@@ -106,14 +106,15 @@ export async function assignCarrier(input: { orderIds: string[]; carrierId: stri
   const ready = results.filter((r) => r.ok).map((r) => r.id);
   if (erEnvOf(carrier.apiBaseUrl) && ready.length) {
     // Express Relais is connected: each order is created there, and its parcel number saved here.
-    const rows = await db.order.findMany({ where: { id: { in: ready } }, include: { items: { orderBy: { id: "asc" }, include: { variant: { select: { colorEn: true, storage: true } } } } } });
+    const rows = await db.order.findMany({ where: { id: { in: ready } }, include: { city: { select: { nameEn: true } }, items: { orderBy: { id: "asc" }, include: { variant: { select: { colorEn: true, storage: true } } } } } });
     const sent = await sendToExpressRelais(
       carrier,
       rows.map((r) => ({
         number: r.number,
         customerName: r.customerName,
         phone: r.phone,
-        cityName: r.cityName,
+        // The Latin name, as in their city list: the order keeps the Arabic one (الداخلة) they do not know.
+        cityName: r.city.nameEn,
         address: r.address,
         notes: r.notes,
         cod: r.prepaidAt ? 0 : r.total,

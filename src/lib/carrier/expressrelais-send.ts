@@ -4,7 +4,7 @@ import { OrderTransitionError } from "../orders";
 import { recordShipmentEvent } from "../shipments";
 import { erFetch } from "./proxy";
 import { cacheLife, cacheTag } from "next/cache";
-import { buildCreateOrder, createErClient, ER_HOSTS, mapErStatus, memoryTokenStore, parseBulkCreated, shipmentFromStatus, type ErEnv, type ErOrderInput } from "./expressrelais";
+import { buildCreateOrder, createErClient, ER_HOSTS, mapErStatus, matchLocality, memoryTokenStore, parseBulkCreated, shipmentFromStatus, type ErEnv, type ErOrderInput } from "./expressrelais";
 import { decryptCredentials } from "./secrets";
 
 /** Which Express Relais space a carrier's API address points to. Any other address is not trusted with the password. */
@@ -71,8 +71,7 @@ export async function sendToExpressRelais(carrier: { id: string; apiBaseUrl: str
   const draft = e.ER_DRAFT === "1";
   const bodies = new Map<string, Record<string, unknown>>();
   for (const o of orders) {
-    const matches = localities.filter((l) => l.name.toLowerCase() === o.cityName.trim().toLowerCase());
-    const built = buildCreateOrder(o, pickup, defaults, { idLocalityDelivery: matches.length === 1 ? matches[0].idLocality : undefined, draft });
+    const built = buildCreateOrder(o, pickup, defaults, { idLocalityDelivery: matchLocality(localities, o.cityName), draft });
     if (built.ok) bodies.set(o.number, built.body);
     else out.set(o.number, { ok: false, reason: built.reason });
   }

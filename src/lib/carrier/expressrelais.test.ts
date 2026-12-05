@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildCreateOrder, createErClient, mapErStatus, parcelContents, parseBulkCreated, relayFromEnv, shipmentFromStatus, toErMobile } from "./expressrelais";
+import { buildCreateOrder, createErClient, mapErStatus, matchLocality, parcelContents, parseBulkCreated, relayFromEnv, shipmentFromStatus, toErMobile } from "./expressrelais";
 
 const pickup = { cityPickup: "CASABLANCA", addressPickup: "12 rue X", contactPickup: "Shop", contactPickupPhone: "0522300900" };
 const defaults = { weightParcel: 1, openParcel: "NOT_ALLOWED" as const };
@@ -25,6 +25,15 @@ test("builds the order body", () => {
   assert.equal(r.body.cashOnDelivery, 350);
   assert.equal(r.body.idLocalityDelivery, 3);
   assert.equal(r.body.draft, true);
+});
+
+test("the city is found in their list by its Latin name, loosely, never by a guess", () => {
+  const list = [{ idLocality: 1, name: "DAKHLA" }, { idLocality: 2, name: "Agadir" }, { idLocality: 3, name: "Bir Gandouz  Dakhla" }, { idLocality: 4, name: "Fès" }, { idLocality: 5, name: "Fes" }];
+  assert.equal(matchLocality(list, "Dakhla"), 1);
+  assert.equal(matchLocality(list, "Bir Gandouz Dakhla"), 3);
+  assert.equal(matchLocality(list, "الداخلة"), undefined);
+  // Two of theirs read the same: none is picked.
+  assert.equal(matchLocality(list, "Fes"), undefined);
 });
 
 const item = (name: string, variant: string | null = null, quantity = 1) => ({ name, variant, quantity });

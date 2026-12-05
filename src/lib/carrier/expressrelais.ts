@@ -58,6 +58,15 @@ export function parcelContents(items: { name: string; variant: string | null; qu
   return cut(listed(), max);
 }
 
+/** A city name compared loosely: case, accents, dashes and brackets do not count. */
+const cityKey = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim();
+
+/** Their id for one of our cities, or undefined when their list has none or several with that name. */
+export function matchLocality(localities: { idLocality: number; name: string }[], city: string): number | undefined {
+  const matches = localities.filter((l) => cityKey(l.name) === cityKey(city));
+  return matches.length === 1 ? matches[0].idLocality : undefined;
+}
+
 /** The body of POST /createAioOrder for one order, or the reason it cannot be sent. */
 export function buildCreateOrder(
   o: ErOrderInput,
