@@ -87,7 +87,9 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const [user, { tr, lang }] = await Promise.all([requireStaff(), adminTr()]);
   // Agents call customers: no export, no new orders, no payments or bulk hand-off to a carrier.
   const agent = user.role === "AGENT";
-  const dateFmt = new Intl.DateTimeFormat(adminLocale(lang), { dateStyle: "short", timeStyle: "short", timeZone: TIME_ZONE });
+  // Date and time on two lines of their own, so a date never breaks at its comma.
+  const dateFmt = new Intl.DateTimeFormat(adminLocale(lang), { dateStyle: "short", timeZone: TIME_ZONE });
+  const timeFmt = new Intl.DateTimeFormat(adminLocale(lang), { timeStyle: "short", timeZone: TIME_ZONE });
   const f = parseOrderFilters(await searchParams);
   const where = orderWhere(f);
   const [orders, total, carriers, cityCounts] = await Promise.all([
@@ -187,7 +189,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
         actions={
           <>
             {/* List or board: the board is for wide screens, so phones keep the list. */}
-            <nav aria-label={tr("طريقة العرض", "View")} className="hidden rounded-full bg-warm-100 p-1 lg:flex">
+            <nav aria-label={tr("طريقة العرض", "View")} className="hidden rounded-lg bg-warm-100 p-1 lg:flex">
               {[
                 { view: undefined, label: tr("قائمة", "List"), icon: Rows3 },
                 { view: "board" as const, label: tr("لوحة", "Board"), icon: Columns3 },
@@ -196,7 +198,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                   key={label}
                   href={`/admin/orders${filterQuery({ ...f, view, page: 1 })}`}
                   aria-current={f.view === view ? "page" : undefined}
-                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${f.view === view ? "bg-ink text-white" : "text-warm-700 hover:bg-white hover:text-ink"}`}
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-semibold transition-colors ${f.view === view ? "bg-white text-ink shadow-sm" : "text-warm-600 hover:text-ink"}`}
                 >
                   <Icon className="size-4" aria-hidden="true" />
                   {label}
@@ -210,7 +212,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
             </Link>
             {!agent && carriers.some((c) => c.isActive && erEnvOf(c.apiBaseUrl)) ? <RefreshStatuses /> : null}
             {/* The carrier's CSV is a desk job: desktop only. */}
-            {agent ? null : <a href={`/admin/orders/export${filterQuery({ ...f, page: 1 })}`} className={buttonClass({ variant: "dark", className: "max-lg:hidden" })}>
+            {/* Outline: "add an order" is the page's one yellow action. */}
+            {agent ? null : <a href={`/admin/orders/export${filterQuery({ ...f, page: 1 })}`} className={buttonClass({ variant: "outline", className: "max-lg:hidden" })}>
               <Download className="size-4" aria-hidden="true" />
               {tr("تصدير CSV لشركة التوصيل", "Export CSV for the carrier")}
             </a>}
@@ -265,7 +268,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           <input type="checkbox" name="review" value="ask" defaultChecked={f.reviewAsk} className="size-5 accent-ink" />
           {tr("كيتسناو طلب التقييم", "Awaiting a review request")}
         </label>
-        <button type="submit" aria-label={tr("تصفية", "Filter")} className={buttonClass({ className: "shrink-0 max-lg:size-11! max-lg:px-0!" })}>
+        <button type="submit" aria-label={tr("تصفية", "Filter")} className={buttonClass({ variant: "dark", className: "shrink-0 max-lg:size-11! max-lg:px-0!" })}>
           <Search className="size-4.5 lg:hidden" aria-hidden="true" />
           <span className="max-lg:hidden">{tr("تصفية", "Filter")}</span>
         </button>
@@ -293,7 +296,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
       {/* Desktop list (the board replaces it when chosen). */}
       <div className={`overflow-x-auto admin-card max-lg:hidden ${columns ? "lg:hidden" : ""}`}>
         <table className="w-full min-w-[72rem]">
-          <thead className="border-b border-white/70 bg-white/45">
+          <thead className="border-b border-warm-200">
             <tr>
               {agent ? null : (
                 <th className={`${thClass} w-10`}>
@@ -372,7 +375,10 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                     </span>
                   </div>
                 </td>
-                <td className={tdClass}>{dateFmt.format(o.createdAt)}</td>
+                <td className={`${tdClass} whitespace-nowrap tabular-nums`}>
+                  <span className="block text-ink">{dateFmt.format(o.createdAt)}</span>
+                  <span className="text-xs text-warm-600">{timeFmt.format(o.createdAt)}</span>
+                </td>
                 <td className={tdClass}>
                   <span className="block font-medium text-ink">{o.customerName}</span>
                   <a href={`tel:${o.phone}`} className="text-xs text-warm-600" dir="ltr">
@@ -385,7 +391,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                   </span>
                   <span className="text-xs text-warm-600">{o.cityName}</span>
                 </td>
-                <td className={`${tdClass} font-bold text-ink`}>{formatMAD(o.total, lang)}</td>
+                <td className={`${tdClass} font-bold whitespace-nowrap text-ink tabular-nums`}>{formatMAD(o.total, lang)}</td>
                 {agent ? null : (
                   <td className={tdClass}>
                     <MarginBadge pct={marginOf(o)} lang={lang} />
@@ -408,7 +414,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                     {/* The delivery company holding this order; an empty ring until one is picked. */}
                     {(() => {
                       const c = o.carrier ? carrierById.get(o.carrier) : undefined;
-                      if (!c) return <span className="size-8 shrink-0 rounded-full border-2 border-dashed border-warm-300" title={tr("مازال ما عندها شركة توصيل", "No delivery company yet")} aria-hidden="true" />;
+                      // No company yet: an empty slot of the same size, so the rows stay aligned without drawing anything.
+                      if (!c) return <span className="size-8 shrink-0" aria-hidden="true" />;
                       const label = `${c.name}${o.trackingNumber ? ` · ${o.trackingNumber}` : ""}`;
                       const link = trackingLink(c.trackingUrl, o.trackingNumber);
                       return link ? (

@@ -14,7 +14,8 @@ import { agentMayMove } from "@/lib/staff-rules";
 
 // Same soft background + strong text pairs as the badges (all ≥4.5:1); the dot repeats it in the menu.
 export const STATUS_STYLE: Record<OrderStatus, { tone: string; dot: string }> = {
-  NEW: { tone: "bg-yellow-100 text-yellow-900", dot: "bg-yellow-500" },
+  // New: a hollow ink dot, no yellow (yellow is kept for actions).
+  NEW: { tone: "bg-warm-100 text-ink", dot: "border-2 border-ink" },
   CONFIRMED: { tone: "bg-warm-100 text-warm-800", dot: "bg-warm-600" },
   CANCELLED: { tone: "bg-danger-soft text-danger", dot: "bg-danger" },
   SHIPPING: { tone: "bg-ink text-white", dot: "bg-ink" },
@@ -28,7 +29,8 @@ const ASK_FIRST: OrderStatus[] = ["CANCELLED", "RETURNING", "RETURNED"];
 const WAITING = { label: ["فانتظار الرد", "Awaiting reply"], tone: "bg-warning-soft text-warning-text", dot: "bg-warning" } as const;
 
 const PAYMENT = {
-  PENDING: { label: ["في الانتظار", "Pending"], tone: "bg-warning-soft text-warning-text", dot: "bg-warning" },
+  // The normal state of a cash-on-delivery order until it is collected: grey, not a warning.
+  PENDING: { label: ["في الانتظار", "Pending"], tone: "bg-warm-100 text-warm-700", dot: "bg-warm-400" },
   PREPAID: { label: ["مدفوع مسبقاً", "Prepaid"], tone: "bg-success-soft text-success", dot: "bg-success" },
   PAID: { label: ["مدفوع", "Paid"], tone: "bg-success-soft text-success", dot: "bg-success" },
   NONE: { label: ["غير مدفوع", "Unpaid"], tone: "bg-warm-100 text-warm-600", dot: "bg-warm-400" },

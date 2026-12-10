@@ -220,7 +220,7 @@
 @utility admin-card {
   background: var(--admin-card-bg);
   border: 1px solid var(--admin-card-border);
-  border-radius: 1.25rem;
+  border-radius: 1rem; /* 16px, like the dashboard cards */
   box-shadow: var(--admin-card-shadow);
   /* No backdrop-filter: on white there is nothing to frost, and a filter would trap menus inside the card. */
 }
