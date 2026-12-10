@@ -1,19 +1,15 @@
-import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   MapPin,
-  Megaphone,
   Package,
   PhoneCall,
   Plus,
-  ReceiptText,
   TrendingDown,
   TrendingUp,
   Truck,
-  Undo2,
   Zap,
 } from "lucide-react";
 import Image from "next/image";
@@ -47,7 +43,7 @@ const STATUS_EN: Record<OrderStatus, string> = {
   RETURNED: "Returned",
 };
 const STATUS_DOT: Record<OrderStatus, string> = {
-  NEW: "bg-yellow-500",
+  NEW: "border-2 border-ink",
   CONFIRMED: "bg-warm-600",
   CANCELLED: "bg-danger",
   SHIPPING: "bg-ink",
@@ -242,49 +238,57 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
         <div className="flex flex-wrap items-center gap-2">
           {/* Keyed by the period, so its panel starts closed after every choice. */}
           <PeriodPicker key={period.query} basePath="/admin" preset={period.preset} firstDay={period.firstDay} lastDay={period.lastDay} today={now.toISOString().slice(0, 10)} lang={lang} label={t.period} />
-          <Link href="/admin/orders/new" className={buttonClass({ className: "rounded-full" })}>
+          <Link href="/admin/orders/new" className={buttonClass()}>
             <Plus className="size-4" aria-hidden="true" />
             {t.newOrder}
           </Link>
         </div>
       </header>
 
-      {/* KPI strip: one number per column, a chip with its context. */}
-      <section className="glass-card rounded-[2rem] p-5 md:p-6 mb-6">
-        <dl className="grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
-          <Kpi label={t.today} value={String(todayTotal)} foot={t.todayFoot} />
-          <Kpi
-            label={t.orders}
-            value={String(rates.total)}
-            chip={change === null ? undefined : { text: `${change > 0 ? "+" : ""}${change}%`, tone: change > 0 ? "up" : change < 0 ? "down" : "flat" }}
-            foot={t.vsBefore(before)}
-          />
-          <Kpi label={t.confirm} value={pct(rates.confirmation)} muted={rates.confirmation === null} foot={t.confirmFoot} />
-          <Kpi
-            label={t.deliver}
-            value={pct(rates.delivery)}
-            muted={rates.delivery === null}
-            chip={rates.returns === null ? undefined : { text: t.returns(rates.returns), tone: rates.returns > 20 ? "down" : "flat" }}
-          />
-          <Kpi label={t.revenue} value={money(profit.revenue)} foot={t.revenueFoot} />
-          <Kpi
-            label={t.net}
-            value={money(profit.netProfit)}
-            tone={profit.netProfit < 0 ? "danger" : undefined}
-            chip={profit.margin === null ? undefined : { text: t.margin(profit.margin), tone: profit.netProfit < 0 ? "down" : "up" }}
-            foot={profit.margin === null ? t.noSales : undefined}
-          />
-        </dl>
-        {/* The same calculation as the finance page, so the two can never disagree. */}
-        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-warm-200/80 pt-3 text-sm">
-          <Cost icon={ReceiptText} label={t.costs} value={money(profit.cogs + profit.deliveryCost)} />
-          <Cost icon={Undo2} label={t.returnsLoss} value={money(profit.returnsCost)} note={t.returnedOrders(profit.returnedCount)} />
-          <Cost
-            icon={Megaphone}
-            label={t.expenses}
-            value={money(profit.businessExpenses)}
-            note={profit.costPerDelivered === null ? undefined : t.adPerOrder(money(profit.costPerDelivered))}
-          />
+      {/* One big number (net profit) with what makes it, then the order counts small beside it. */}
+      <section className="glass-card p-5 md:p-6">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <dl className="min-w-0">
+            <dt className="text-sm font-semibold text-warm-600">
+              {t.net} · {span}
+            </dt>
+            <dd className="mt-2 flex flex-wrap items-center gap-3">
+              <span className={`text-4xl leading-none font-extrabold tabular-nums md:text-5xl ${profit.netProfit < 0 ? "text-danger" : "text-ink"}`}>{money(profit.netProfit)}</span>
+              {profit.margin === null ? (
+                <span className="text-sm text-warm-600">{t.noSales}</span>
+              ) : (
+                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${CHIP[profit.netProfit < 0 ? "down" : "up"]}`}>{t.margin(profit.margin)}</span>
+              )}
+            </dd>
+            {/* What the profit is made of: the same calculation as the finance page, so the two can never disagree. */}
+            <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-warm-200 pt-4 sm:grid-cols-4">
+              <Part label={t.revenue} value={money(profit.revenue)} note={t.revenueFoot} />
+              <Part label={t.costs} value={money(profit.cogs + profit.deliveryCost)} minus />
+              <Part label={t.returnsLoss} value={money(profit.returnsCost)} note={t.returnedOrders(profit.returnedCount)} minus />
+              <Part
+                label={t.expenses}
+                value={money(profit.businessExpenses)}
+                note={profit.costPerDelivered === null ? undefined : t.adPerOrder(money(profit.costPerDelivered))}
+                minus
+              />
+            </div>
+          </dl>
+          <dl className="grid grid-cols-2 content-start gap-x-5 gap-y-5 border-t border-warm-200 pt-5 lg:border-t-0 lg:border-s lg:ps-6 lg:pt-0">
+            <Kpi label={t.today} value={String(todayTotal)} foot={t.todayFoot} />
+            <Kpi
+              label={t.orders}
+              value={String(rates.total)}
+              chip={change === null ? undefined : { text: `${change > 0 ? "+" : ""}${change}%`, tone: change > 0 ? "up" : change < 0 ? "down" : "flat" }}
+              foot={t.vsBefore(before)}
+            />
+            <Kpi label={t.confirm} value={pct(rates.confirmation)} muted={rates.confirmation === null} foot={t.confirmFoot} />
+            <Kpi
+              label={t.deliver}
+              value={pct(rates.delivery)}
+              muted={rates.delivery === null}
+              chip={rates.returns === null ? undefined : { text: t.returns(rates.returns), tone: rates.returns > 20 ? "down" : "flat" }}
+            />
+          </dl>
         </div>
       </section>
 
@@ -298,7 +302,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
 
       {/* Colours running low now sit in the notifications (the bell), with the rest of what needs attention. */}
       <AreaChart
-          className="glass-card rounded-[2rem]"
+          className="glass-card rounded-2xl"
           title={series.monthly ? t.monthly : t.daily}
           unit={t.unit}
           lang={lang}
@@ -306,7 +310,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
           data={series.points.map((d) => ({ key: d.key, label: (series.monthly ? monthLabel : dayLabel).format(new Date(`${d.key}T00:00:00Z`)), value: d.count }))}
         />
 
-      <section className="glass-card rounded-[2rem] p-4 md:p-5">
+      <section className="glass-card p-4 md:p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-base">{t.byStatus}</h2>
           <Link href="/admin/orders" className="inline-flex items-center gap-1 text-sm font-semibold text-ink hover:underline">
@@ -317,7 +321,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
         <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {ORDER_STATUSES.map((s) => (
             <li key={s}>
-              <Link href={`/admin/orders?status=${s}`} className="flex min-h-14 flex-col justify-center rounded-xl border border-warm-200 bg-white px-3 py-2 transition-colors hover:border-warm-300">
+              <Link href={`/admin/orders?status=${s}`} className="flex min-h-14 flex-col justify-center rounded-lg border border-warm-200 bg-white px-3 py-2 transition-colors hover:border-warm-300">
                 <span className="flex items-center gap-1.5 text-xs text-warm-600">
                   <span className={`size-2 rounded-full ${STATUS_DOT[s]}`} aria-hidden="true" />
                   {ar ? STATUS_LABEL[s] : STATUS_EN[s]}
@@ -335,13 +339,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/admin">) {
 type Chip = { text: string; tone: "up" | "down" | "flat" };
 const CHIP = { up: "bg-success-soft text-success", down: "bg-danger-soft text-danger", flat: "bg-warm-100 text-warm-700" };
 
-function Kpi({ label, value, foot, chip, muted = false, tone }: { label: string; value: string; foot?: string; chip?: Chip; muted?: boolean; tone?: "danger" }) {
+function Kpi({ label, value, foot, chip, muted = false }: { label: string; value: string; foot?: string; chip?: Chip; muted?: boolean }) {
   return (
-    // A thin rule between columns on wide screens, like the mockup's strip.
-    <div className="min-w-0 lg:border-s lg:border-warm-200/80 lg:ps-5 lg:first:border-s-0 lg:first:ps-0">
-      <dt className="truncate text-[11px] font-semibold tracking-wide text-warm-600 uppercase">{label}</dt>
-      <dd className="mt-1.5 flex flex-wrap items-center gap-2">
-        <span className={muted ? "text-sm font-semibold text-warm-600" : `text-2xl font-extrabold tabular-nums md:text-[1.75rem] ${tone === "danger" ? "text-danger" : "text-ink"}`}>{value}</span>
+    <div className="min-w-0">
+      <dt className="truncate text-xs font-semibold text-warm-600">{label}</dt>
+      <dd className="mt-1 flex flex-wrap items-center gap-2">
+        <span className={muted ? "text-sm font-semibold text-warm-600" : "text-2xl font-extrabold text-ink tabular-nums"}>{value}</span>
         {chip ? <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${CHIP[chip.tone]}`}>{chip.text}</span> : null}
       </dd>
       {foot ? <dd className="mt-1 truncate text-xs text-warm-500">{foot}</dd> : null}
@@ -349,17 +352,21 @@ function Kpi({ label, value, foot, chip, muted = false, tone }: { label: string;
   );
 }
 
-function Cost({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string; note?: string }) {
+/** One part of the net profit under the big number; `minus` marks what is taken off. */
+function Part({ label, value, note, minus = false }: { label: string; value: string; note?: string; minus?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-2 text-warm-700">
-      <Icon className="size-4 text-warm-500" aria-hidden="true" />
-      {label}
-      <b className="text-ink tabular-nums">{value}</b>
-      {note ? <span className="text-xs text-warm-500">({note})</span> : null}
-    </span>
+    <div className="min-w-0">
+      <dt className="truncate text-xs text-warm-600">{label}</dt>
+      <dd className="mt-0.5 text-base font-bold text-ink tabular-nums">
+        <span dir="ltr">
+          {minus ? "− " : ""}
+          {value}
+        </span>
+      </dd>
+      {note ? <dd className="truncate text-xs text-warm-500">{note}</dd> : null}
+    </div>
   );
 }
-
 
 type TodayOrder = DashboardOrder;
 
@@ -399,10 +406,10 @@ function Today({
   const name = (o: TodayOrder) => (o.items[0] ? (ar ? o.items[0].nameAr : o.items[0].nameEn) : o.number);
   const faces = orders.filter((o) => image(o)).slice(0, 4);
 
-  // Ring segments in reading order: confirmed (brand yellow), waiting (warm), cancelled (red).
+  // Ring segments in reading order: confirmed (ink), waiting (warm), cancelled (red). Yellow stays for actions.
   let offset = 0;
   const segments = [
-    { n: confirmed, color: "var(--color-yellow-500)" },
+    { n: confirmed, color: "var(--color-ink)" },
     { n: waiting, color: "var(--color-warm-300)" },
     { n: cancelled, color: "var(--color-danger)" },
   ].map((s) => {
@@ -413,13 +420,11 @@ function Today({
   });
 
   return (
-    <section aria-labelledby="today" className="glass-card rounded-[2rem] flex flex-col gap-6 p-5 md:p-6">
+    <section aria-labelledby="today" className="glass-card flex flex-col gap-6 p-5 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 id="today" className="inline-flex items-center gap-2 rounded-full bg-ink py-1 ps-1 pe-3.5 text-sm font-bold text-white">
-            <span className="grid size-7 place-items-center rounded-full bg-yellow-500 text-ink">
-              <Zap className="size-4" aria-hidden="true" />
-            </span>
+          <h2 id="today" className="inline-flex items-center gap-2 rounded-full bg-ink py-1.5 ps-3 pe-3.5 text-sm font-bold text-white">
+            <Zap className="size-4" aria-hidden="true" />
             {t.todayTitle}
           </h2>
           <span className="text-sm text-warm-600">{dateLine}</span>
@@ -428,12 +433,12 @@ function Today({
           {ready ? (
             // A CSV download from a route handler, not a page: a plain link, never client-side navigation.
             // eslint-disable-next-line @next/next/no-html-link-for-pages
-            <a href="/admin/orders/export?status=CONFIRMED" className={buttonClass({ className: "min-h-10! rounded-full px-4! text-sm" })}>
+            <a href="/admin/orders/export?status=CONFIRMED" className={buttonClass({ className: "min-h-10! px-4! text-sm" })}>
               <Truck className="size-4 rtl:-scale-x-100" aria-hidden="true" />
               {t.exportReady}
             </a>
           ) : null}
-          <Link href="/admin/orders?status=CONFIRMED" className={buttonClass({ variant: "outline", className: "min-h-10! rounded-full px-4! text-sm" })}>
+          <Link href="/admin/orders?status=CONFIRMED" className={buttonClass({ variant: "outline", className: "min-h-10! px-4! text-sm" })}>
             {t.seeAll}
           </Link>
         </div>
@@ -486,13 +491,13 @@ function Today({
                   </span>
                 ))}
                 {confirmed > faces.length ? (
-                  <span className="-ms-2 grid size-10 place-items-center rounded-full border-2 border-white bg-ink text-xs font-bold text-yellow-500">+{confirmed - faces.length}</span>
+                  <span className="-ms-2 grid size-10 place-items-center rounded-full border-2 border-white bg-ink text-xs font-bold text-white">+{confirmed - faces.length}</span>
                 ) : null}
               </div>
             ) : null}
             <ul className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-warm-700 sm:justify-start md:justify-center lg:justify-start">
               <li className="inline-flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-yellow-500" aria-hidden="true" />
+                <span className="size-2 rounded-full bg-ink" aria-hidden="true" />
                 {t.legendConfirmed} <b className="text-ink">{confirmed}</b>
               </li>
               <li className="inline-flex items-center gap-1.5">
@@ -517,8 +522,8 @@ function Today({
             <ul className="mt-3 flex flex-col gap-2">
               {shown.map((o) => (
                 <li key={o.id}>
-                  <Link href={`/admin/orders/${o.id}`} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-2.5 py-2 shadow-[0_6px_18px_-14px] shadow-ink/40 transition-colors hover:bg-warm-100">
-                    <span className="relative size-11 shrink-0 overflow-hidden rounded-xl bg-warm-100">
+                  <Link href={`/admin/orders/${o.id}`} className="flex min-h-14 items-center gap-3 rounded-lg bg-white px-2.5 py-2 shadow-[0_6px_18px_-14px] shadow-ink/40 transition-colors hover:bg-warm-100">
+                    <span className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-warm-100">
                       {image(o) ? (
                         <Image src={image(o)!} alt="" fill sizes="44px" className="object-contain p-1 mix-blend-multiply" />
                       ) : (
@@ -546,13 +551,13 @@ function Today({
               ) : null}
             </ul>
           ) : (
-            <div className="mt-3 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-warm-300 px-4 py-8 text-center">
+            <div className="mt-3 flex flex-col items-center gap-3 rounded-lg border border-dashed border-warm-300 px-4 py-8 text-center">
               <span className="grid size-11 place-items-center rounded-full bg-warm-100 text-warm-600">
                 <PhoneCall className="size-5" aria-hidden="true" />
               </span>
               <p className="text-sm text-warm-600">{t.noConfirmed}</p>
               {waiting ? (
-                <Link href="/admin/orders?status=NEW" className={buttonClass({ variant: "dark", className: "min-h-10! rounded-full px-4! text-sm" })}>
+                <Link href="/admin/orders?status=NEW" className={buttonClass({ variant: "dark", className: "min-h-10! px-4! text-sm" })}>
                   {t.todoCall(waiting)}
                 </Link>
               ) : null}
@@ -564,11 +569,11 @@ function Today({
   );
 }
 
-/** Where the period's orders go: one bar per city, the leader in brand yellow. */
+/** Where the period's orders go: one bar per city, the leader in ink and the rest in warm grey. */
 function TopCities({ t, lang, cities, total, span }: { t: Words; lang: AdminLang; cities: { id: string; nameAr: string; nameEn: string; count: number }[]; total: number; span: string }) {
   const max = Math.max(1, ...cities.map((c) => c.count));
   return (
-    <section aria-labelledby="cities" className="glass-card rounded-[2rem] flex flex-col p-5 md:p-6">
+    <section aria-labelledby="cities" className="glass-card flex flex-col p-5 md:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="cities" className="flex items-center gap-2 text-base">
@@ -591,7 +596,7 @@ function TopCities({ t, lang, cities, total, span }: { t: Words; lang: AdminLang
                   </span>
                 </div>
                 <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-warm-200/80" aria-hidden="true">
-                  <div className={`absolute inset-y-0 start-0 rounded-full ${i === 0 ? "bg-yellow-500" : "bg-ink"}`} style={{ width: `${(c.count / max) * 100}%` }} />
+                  <div className={`absolute inset-y-0 start-0 rounded-full ${i === 0 ? "bg-ink" : "bg-warm-500"}`} style={{ width: `${(c.count / max) * 100}%` }} />
                 </div>
               </li>
             );
@@ -612,7 +617,7 @@ function TopProducts({ t, lang, rows, before, span }: { t: Words; lang: AdminLan
   const th = "px-2.5 py-3 text-start text-xs font-semibold whitespace-nowrap text-warm-600 first:ps-5 last:pe-5";
   const td = "px-2.5 py-3 whitespace-nowrap tabular-nums first:ps-5 last:pe-5";
   return (
-    <section aria-labelledby="products" className="glass-card rounded-[2rem] overflow-hidden">
+    <section aria-labelledby="products" className="glass-card overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 p-5 pb-2 md:px-6 md:pt-6">
         <div>
           <h2 id="products" className="text-base">
@@ -620,7 +625,7 @@ function TopProducts({ t, lang, rows, before, span }: { t: Words; lang: AdminLan
           </h2>
           <p className="mt-0.5 text-xs text-warm-600">{t.topSub(span)}</p>
         </div>
-        <Link href="/admin/products" className="inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-ink transition-colors hover:bg-warm-100">
+        <Link href="/admin/products" className="inline-flex min-h-10 items-center gap-1 rounded-lg px-3 text-sm font-semibold text-ink transition-colors hover:bg-warm-100">
           {t.allProducts}
           <ArrowUpRight className="size-4 rtl:-scale-x-100" aria-hidden="true" />
         </Link>
@@ -651,7 +656,7 @@ function TopProducts({ t, lang, rows, before, span }: { t: Words; lang: AdminLan
                     <tr key={r.id} className="transition-colors hover:bg-white">
                       <td className={td}>
                         <Link href={`/admin/products/${r.id}`} className="flex max-w-56 items-center gap-3">
-                          <span className="relative size-11 shrink-0 overflow-hidden rounded-xl border border-warm-200 bg-white">
+                          <span className="relative size-11 shrink-0 overflow-hidden rounded-lg border border-warm-200 bg-white">
                             {r.image ? <Image src={r.image} alt="" fill sizes="44px" className="object-contain p-1" /> : <Package className="absolute inset-0 m-auto size-5 text-warm-400" aria-hidden="true" />}
                           </span>
                           <span className="truncate font-bold text-ink">{name}</span>
@@ -674,7 +679,7 @@ function TopProducts({ t, lang, rows, before, span }: { t: Words; lang: AdminLan
                           </span>
                         ) : null}
                       </td>
-                      <td className={`${td} font-extrabold ${gain > 0 ? "text-success" : gain < 0 ? "text-danger" : "text-warm-600"}`}>{money(gain)}</td>
+                      <td className={`${td} font-extrabold ${gain < 0 ? "text-danger" : gain > 0 ? "text-ink" : "text-warm-600"}`}>{money(gain)}</td>
                     </tr>
                   );
                 })}

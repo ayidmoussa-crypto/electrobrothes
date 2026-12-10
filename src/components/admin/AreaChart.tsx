@@ -5,7 +5,7 @@ import { smoothPath } from "@/lib/chart-path";
 
 type Point = { key: string; label: string; value: number };
 
-// Area chart in SVG: a clean curve in Yellow 700 (≥3:1 on white) over a faint yellow wash, an optional dashed line
+// Area chart in SVG: a clean ink curve with no fill (yellow is kept for actions), an optional dashed line
 // for the period before, recessive grid, a crosshair + tooltip on hover and with the arrow keys, and a table view
 // for screen readers. Time runs right to left (Arabic): the oldest day is on the right.
 const PAD_TOP = 12;
@@ -68,7 +68,6 @@ export function AreaChart({
   const x = (i: number) => (n === 1 ? 50 : rtl ? 100 - (i / (n - 1)) * 100 : (i / (n - 1)) * 100);
   const y = (v: number) => PAD_TOP + (H - PAD_TOP) * (1 - v / top);
   const line = smoothPath(data.map((d, i) => [x(i), y(d.value)]));
-  const area = `${line} L${x(n - 1)},${H} L${x(0)},${H} Z`;
   const beforeLine = drawBefore ? smoothPath(before.map((v, i) => [x(i), y(v)])) : null;
 
   // Dated ticks; the first and last are pinned to the edges so they never get cut.
@@ -111,7 +110,7 @@ export function AreaChart({
         // Legend: this period, and a switch for the dashed line of the period before.
         <div className="mb-2 flex flex-wrap items-center justify-end gap-2 text-xs font-semibold">
           <span className="inline-flex min-h-8 items-center gap-2 rounded-full px-2 text-warm-700">
-            <span className="h-1 w-5 rounded-full bg-yellow-700" aria-hidden="true" />
+            <span className="h-1 w-5 rounded-full bg-ink" aria-hidden="true" />
             {t.now}
           </span>
           <button
@@ -150,13 +149,6 @@ export function AreaChart({
           style={{ height: H }}
         >
           <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-            <defs>
-              <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-yellow-500)" stopOpacity="0.16" />
-                <stop offset="100%" stopColor="var(--color-yellow-500)" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <path d={area} fill={`url(#${id}-fill)`} />
             {beforeLine ? (
               <path d={beforeLine} fill="none" stroke="var(--color-warm-500)" strokeWidth="1.5" strokeDasharray="4 4" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             ) : null}
@@ -166,7 +158,7 @@ export function AreaChart({
           </svg>
           {/* The line on its own layer: a clean stroke, no glow. */}
           <svg viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
-            <path d={line} fill="none" stroke="var(--color-yellow-700)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <path d={line} fill="none" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </svg>
 
           {cur && active !== null ? (

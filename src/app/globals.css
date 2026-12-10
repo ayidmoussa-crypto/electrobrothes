@@ -262,7 +262,7 @@
 @utility glass-card {
   background: var(--glass-card-bg);
   border: 1px solid var(--glass-card-border);
-  border-radius: 1.75rem;
+  border-radius: 1rem; /* the dashboard's card corner: 16px outside, 8px (rounded-lg) inside */
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   backdrop-filter: blur(var(--glass-blur)) saturate(160%);
