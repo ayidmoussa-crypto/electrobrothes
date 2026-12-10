@@ -377,6 +377,10 @@ model Settings {
   deliveryTimeEn        String  @default("2 to 5 days")
   replacementPolicyAr   String  @default("إلا وصلك المنتج فيه عطب، كنبدلوه ليك بمنتج جديد.")
   replacementPolicyEn   String  @default("If your product arrives defective, we replace it with a new one.")
+  // What each order costs besides goods and delivery, MAD, for the margin shown while taking an order (lib/finance.ts
+  // orderMargin). An estimate for bargaining only: the finance page counts real agent pay and expenses.
+  confirmCostPerOrder   Int     @default(10)
+  otherCostPerOrder     Int     @default(5)
   // The carrier's cut is not a setting: it is the city's delivery price, and a refused parcel costs nothing (lib/finance.ts).
   // Unused: a "product of the week" home hero, tried on 2026-11-16 and taken back at the owner's request. The columns
   // are empty and stay until the owner agrees to drop them.

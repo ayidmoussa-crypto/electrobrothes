@@ -34,7 +34,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
       orderBy: [{ product: { nameAr: "asc" } }, { sortOrder: "asc" }],
     }),
     db.city.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: "asc" }, { nameAr: "asc" }], select: { id: true, nameAr: true, nameEn: true, shippingFee: true } }),
-    db.settings.findUnique({ where: { id: 1 }, select: { freeShippingThreshold: true } }),
+    db.settings.findUnique({ where: { id: 1 }, select: { freeShippingThreshold: true, confirmCostPerOrder: true, otherCostPerOrder: true } }),
   ]);
 
   // A link can bring the customer's number and name, already filled in.
@@ -64,6 +64,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
         }))}
         cities={cities.map((c) => ({ id: c.id, name: ar ? c.nameAr : c.nameEn, fee: c.shippingFee }))}
         freeThreshold={settings?.freeShippingThreshold ?? 1000}
+        costs={{ confirm: settings?.confirmCostPerOrder ?? 10, other: settings?.otherCostPerOrder ?? 5 }}
         defaults={{ name, phone: phone ? formatMoroccanPhone(phone) : "" }}
         agent={agent}
         shopSale={!agent && q.shop === "1"}

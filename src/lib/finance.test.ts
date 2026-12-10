@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { changePct, computeCapital, computeProfit, entryValues, expectedFromCarrier, goodsOnTheRoad, orderProfit, profitTrend, trendBuckets, type ProfitInput } from "./finance";
+import { changePct, computeCapital, computeProfit, entryValues, expectedFromCarrier, goodsOnTheRoad, marginTone, maxExtraDiscount, orderMargin, orderProfit, profitTrend, trendBuckets, type ProfitInput } from "./finance";
 
 test("a mistaken entry is cancelled from the capital at its own price, the latest entry first", () => {
   const at = (d: number) => new Date(Date.UTC(2026, 10, d));
@@ -226,4 +226,43 @@ test("one order's profit: total minus goods and the carrier, unknown without a p
   // Sold at the shop: no carrier.
   assert.equal(orderProfit({ ...o, shippingFee: 0, carrierFee: 0 }).net, 140);
   assert.deepEqual(orderProfit({ ...o, items: [{ unitCost: null, quantity: 1 }] }), { cost: null, net: null });
+});
+
+const COSTS = { confirm: 10, other: 5 };
+
+test("example 1: the customer pays the delivery, so it passes through and the margin is on the goods", () => {
+  // Goods 230, sold 330, the customer pays the city's 30 on top: 360 collected, the carrier keeps 30.
+  const m = orderMargin({ total: 360, shippingFee: 30, carrierFee: null, cityFee: 30, items: [{ unitCost: 230, quantity: 1 }], costs: COSTS });
+  assert.equal(m.net, 85);
+  assert.equal(m.paidForGoods, 330);
+  assert.equal(Math.round(m.pct!), 26);
+  assert.equal(m.tone, "warn");
+});
+
+test("example 2: from the free-delivery threshold the shop pays the carrier", () => {
+  const m = orderMargin({ total: 500, shippingFee: 0, carrierFee: null, cityFee: 30, items: [{ unitCost: 330, quantity: 1 }], costs: COSTS });
+  assert.equal(m.delivery, 30);
+  assert.equal(m.net, 125);
+  assert.equal(m.pct, 25);
+  assert.equal(m.tone, "warn");
+});
+
+test("margin colours, a shop sale and a missing purchase price", () => {
+  assert.equal(marginTone(30), "good");
+  assert.equal(marginTone(29.9), "warn");
+  assert.equal(marginTone(19.9), "bad");
+  const shop = orderMargin({ total: 300, shippingFee: 0, carrierFee: 0, cityFee: 30, items: [{ unitCost: 200, quantity: 1 }], costs: COSTS, inShop: true });
+  assert.equal(shop.net, 95);
+  assert.equal(orderMargin({ total: 300, shippingFee: 0, carrierFee: null, cityFee: 30, items: [{ unitCost: null, quantity: 1 }], costs: COSTS }).pct, null);
+});
+
+test("the largest extra discount that keeps 30%, counting delivery coming back under the threshold", () => {
+  const base = { carrierFee: null, cityFee: 30, costs: COSTS, shippingFor: (d: number) => (1000 - d >= 500 ? 0 : 30) };
+  // Goods 500 on a 1000 sale: 455 - d >= 0.3 (1000 - d) → d <= 221.4.
+  const extra = maxExtraDiscount({ ...base, subtotal: 1000, discount: 0, items: [{ unitCost: 500, quantity: 1 }] });
+  assert.equal(extra, 221);
+  const m = orderMargin({ total: 1000 - 221, shippingFee: 0, carrierFee: null, cityFee: 30, items: [{ unitCost: 500, quantity: 1 }], costs: COSTS });
+  assert.ok(m.pct! >= 30);
+  // Already under 30%: no room.
+  assert.equal(maxExtraDiscount({ ...base, subtotal: 330, discount: 0, shippingFor: () => 30, items: [{ unitCost: 230, quantity: 1 }] }), null);
 });

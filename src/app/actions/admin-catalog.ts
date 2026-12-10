@@ -146,6 +146,8 @@ export async function deleteCoupon(_: State, fd: FormData) {
 // ───────── Settings ─────────
 const settingsInput = z.object({
   freeShippingThreshold: z.coerce.number().int().min(0).max(1_000_000),
+  confirmCostPerOrder: z.coerce.number().int().min(0).max(10_000),
+  otherCostPerOrder: z.coerce.number().int().min(0).max(10_000),
   // Typed any way (0612345678, +212 6 12...), stored the way wa.me links expect. Empty hides the button.
   whatsappNumber: z.string().trim().refine((v) => v === "" || whatsappDigits(v) !== null).transform((v) => (v ? whatsappDigits(v)! : "")),
   notifyEmail: z.union([z.literal(""), z.string().trim().email().max(120)]),

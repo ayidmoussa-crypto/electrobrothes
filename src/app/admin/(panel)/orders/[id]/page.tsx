@@ -61,13 +61,14 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
     include: { items: true, logs: { orderBy: { createdAt: "asc" } }, events: { orderBy: { occurredAt: "desc" } }, city: { select: { shippingFee: true } } },
   });
   if (!order) notFound();
-  const [blacklisted, otherOrders, reviewed, query, carriers, cityRows] = await Promise.all([
+  const [blacklisted, otherOrders, reviewed, query, carriers, cityRows, settings] = await Promise.all([
     db.blacklist.findUnique({ where: { phone: order.phone } }),
     db.order.count({ where: { phone: order.phone, id: { not: order.id } } }),
     db.review.count({ where: { orderItem: { orderId: order.id } } }),
     searchParams,
     db.carrier.findMany({ where: { isActive: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true, trackingUrl: true, lastEventAt: true, isDefault: true } }),
     db.city.findMany({ where: { OR: [{ isActive: true }, { id: order.cityId }] }, orderBy: [{ sortOrder: "asc" }, { nameAr: "asc" }], select: { id: true, nameAr: true, nameEn: true } }),
+    db.settings.findUnique({ where: { id: 1 }, select: { confirmCostPerOrder: true, otherCostPerOrder: true } }),
   ]);
   const open = order.status === "NEW" || order.status === "CONFIRMED";
   const editable = open && !order.trackingNumber;
@@ -85,6 +86,7 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
   const prepaid = order.prepaidAt !== null;
   const expected = expectedFromCarrier({ ...order, cityFee: order.city.shippingFee, prepaid });
   const fees = { cityFee: order.city.shippingFee, carrierFee: order.carrierFee };
+  const costs = { confirm: settings?.confirmCostPerOrder ?? 10, other: settings?.otherCostPerOrder ?? 5 };
   // Nothing was earned on an order that was cancelled or sent back.
   const earns = !["CANCELLED", "RETURNING", "RETURNED"].includes(order.status);
   // A line already in the order keeps the purchase price it was saved with.
@@ -230,7 +232,7 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
               ) : null}
             </dl>
             {agent || !earns ? null : (
-              <OrderProfit order={{ ...fees, total: order.total, shippingFee: order.shippingFee, items: order.items.map((i) => ({ unitCost: i.unitCost, quantity: i.quantity })) }} />
+              <OrderProfit costs={costs} order={{ ...fees, total: order.total, shippingFee: order.shippingFee, items: order.items.map((i) => ({ unitCost: i.unitCost, quantity: i.quantity })) }} />
             )}
             {editable && order.items.every((i) => i.variantId) ? (
               <EditOrderItems
@@ -253,6 +255,7 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
                 shippingFee={order.shippingFee}
                 discount={order.discount}
                 fees={agent ? undefined : fees}
+                costs={costs}
               />
             ) : open && order.trackingNumber ? (
               <p className="mt-3 rounded-lg bg-warm-100 p-3 text-xs text-warm-600">

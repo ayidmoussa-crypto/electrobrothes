@@ -11,6 +11,8 @@ import { orderWhatsappHref } from "@/lib/order-whatsapp-href";
 import { Pagination } from "@/components/admin/Pagination";
 import { RefreshStatuses } from "@/components/admin/RefreshStatuses";
 import { PageHeader, tdClass, thClass } from "@/components/admin/ui";
+import { MarginPill } from "@/components/admin/OrderProfit";
+import { orderMargin } from "@/lib/finance";
 import { buttonClass } from "@/components/ui/button";
 import { Badge } from "@/components/ui/Badge";
 import { requireStaff } from "@/lib/admin";
@@ -55,6 +57,10 @@ const orderCard = {
   codReceivedAt: true,
   prepaidAt: true,
   confirmSentAt: true,
+  // For the owner's margin column (lib/finance.ts orderMargin).
+  shippingFee: true,
+  carrierFee: true,
+  city: { select: { shippingFee: true } },
   _count: { select: { items: true } },
   // Every line's colour, so the order can be packed straight from the list.
   items: {
@@ -62,6 +68,7 @@ const orderCard = {
       nameAr: true,
       variantLabel: true,
       quantity: true,
+      unitCost: true,
       variant: { select: { colorHex: true, product: { select: { images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } } } } } },
     },
   },
@@ -83,7 +90,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const dateFmt = new Intl.DateTimeFormat(adminLocale(lang), { dateStyle: "short", timeStyle: "short", timeZone: TIME_ZONE });
   const f = parseOrderFilters(await searchParams);
   const where = orderWhere(f);
-  const [orders, total, carriers, cityCounts] = await Promise.all([
+  const [orders, total, carriers, cityCounts, settings] = await Promise.all([
     db.order.findMany({
       where,
       // Waiting for a review request: the oldest delivery first, the one closest to dropping off the list.
@@ -97,7 +104,14 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
     db.carrier.findMany({ orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, logoUrl: true, isDefault: true, isActive: true, trackingUrl: true, apiBaseUrl: true } }),
     // The cities that have orders, the busiest first: the city filter lists only these.
     db.order.groupBy({ by: ["cityId"], _count: true, orderBy: { _count: { cityId: "desc" } } }),
+    db.settings.findUnique({ where: { id: 1 }, select: { confirmCostPerOrder: true, otherCostPerOrder: true } }),
   ]);
+  const costs = { confirm: settings?.confirmCostPerOrder ?? 10, other: settings?.otherCostPerOrder ?? 5 };
+  // Nothing was earned on an order cancelled or sent back: no margin for those.
+  const marginOf = (o: (typeof orders)[number]) =>
+    ["CANCELLED", "RETURNING", "RETURNED"].includes(o.status)
+      ? null
+      : orderMargin({ total: o.total, shippingFee: o.shippingFee, carrierFee: o.carrierFee, cityFee: o.city.shippingFee, items: o.items.map((i) => ({ unitCost: i.unitCost, quantity: i.quantity })), costs }).pct;
   const cityNames = await db.city.findMany({ where: { id: { in: cityCounts.map((c) => c.cityId) } }, select: { id: true, nameAr: true, nameEn: true } });
   const cityName = new Map(cityNames.map((c) => [c.id, lang === "en" ? c.nameEn : c.nameAr]));
   const cityOptions = cityCounts.flatMap((c) => (cityName.has(c.cityId) ? [{ id: c.cityId, name: cityName.get(c.cityId)!, count: c._count }] : []));
@@ -293,6 +307,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
               <th className={thClass}>{tr("الزبون", "Customer")}</th>
               <th className={thClass}>{tr("العنوان", "Address")}</th>
               <th className={thClass}>{tr("المبلغ", "Amount")}</th>
+              {agent ? null : <th className={thClass}>{tr("الهامش %", "Margin %")}</th>}
               {agent ? null : <th className={thClass}>{tr("الدفع", "Payment")}</th>}
               <th className={thClass}>{tr("الحالة", "Status")}</th>
             </tr>
@@ -375,6 +390,11 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                 <td className={`${tdClass} font-bold text-ink`}>{formatMAD(o.total, lang)}</td>
                 {agent ? null : (
                   <td className={tdClass}>
+                    <MarginPill pct={marginOf(o)} lang={lang} />
+                  </td>
+                )}
+                {agent ? null : (
+                  <td className={tdClass}>
                     <PaymentMenu orderId={o.id} number={o.number} status={o.status} prepaid={o.prepaidAt !== null} collected={o.codReceivedAt !== null} />
                   </td>
                 )}
@@ -415,7 +435,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
             })}
             {!orders.length ? (
               <tr>
-                <td colSpan={agent ? 6 : 8} className="px-3 py-10 text-center text-warm-600">
+                <td colSpan={agent ? 6 : 9} className="px-3 py-10 text-center text-warm-600">
                   {tr("لا توجد طلبات مطابقة.", "No matching orders.")}
                 </td>
               </tr>

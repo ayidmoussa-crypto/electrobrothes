@@ -72,6 +72,63 @@ export function orderProfit(o: FinanceOrder) {
   return { cost, net: cost === null ? null : o.total - cost - deliveryFee(o) };
 }
 
+/** Per-order costs besides goods and delivery (Settings): an estimate for bargaining, not the finance page's real pay. */
+export type OrderCosts = { confirm: number; other: number };
+
+/** The margin the owner wants to keep while bargaining, %. */
+export const MARGIN_TARGET = 30;
+/** The carrier's price counted before a city is picked. */
+export const ESTIMATED_DELIVERY = 30;
+
+export type MarginTone = "good" | "warn" | "bad";
+export const marginTone = (pct: number): MarginTone => (pct >= MARGIN_TARGET ? "good" : pct >= 20 ? "warn" : "bad");
+
+/**
+ * One order's profit with every cost, and its margin on what the customer paid for the goods. The carrier keeps its
+ * price from the cash whoever pays the delivery; when the customer pays it, it is inside the total and passes through,
+ * so the margin is taken on the total less that delivery. Sold at the shop: no carrier, no confirmation.
+ */
+export function orderMargin(o: FinanceOrder & { costs: OrderCosts; inShop?: boolean }) {
+  const goods = o.items.some((i) => i.unitCost === null) ? null : o.items.reduce((s, i) => s + i.unitCost! * i.quantity, 0);
+  const delivery = o.inShop ? 0 : deliveryFee(o);
+  const confirm = o.inShop ? 0 : o.costs.confirm;
+  const other = o.costs.other;
+  const net = goods === null ? null : o.total - goods - delivery - confirm - other;
+  const paidForGoods = o.total - (o.inShop ? 0 : o.shippingFee);
+  const pct = net === null || paidForGoods <= 0 ? null : Math.round((net / paidForGoods) * 1000) / 10;
+  return { goods, delivery, confirm, other, net, paidForGoods, pct, tone: pct === null ? null : marginTone(pct) };
+}
+
+/**
+ * The most the owner can still take off (on top of the discount already given) while the margin stays at or above
+ * the target, trying each dirham; `shippingFor` gives the delivery the customer pays at a discount, so going under the
+ * free-delivery threshold is counted. 0 = no room left; null = already under the target or no purchase price.
+ */
+export function maxExtraDiscount(o: {
+  subtotal: number;
+  discount: number;
+  shippingFor: (discount: number) => number;
+  carrierFee: number | null;
+  cityFee: number;
+  items: FinanceOrder["items"];
+  costs: OrderCosts;
+  inShop?: boolean;
+}) {
+  const at = (extra: number) => {
+    const discount = o.discount + extra;
+    const shippingFee = o.inShop ? 0 : o.shippingFor(discount);
+    return orderMargin({ total: o.subtotal - discount + shippingFee, shippingFee, carrierFee: o.carrierFee, cityFee: o.cityFee, items: o.items, costs: o.costs, inShop: o.inShop }).pct;
+  };
+  const ok = (extra: number) => {
+    const pct = at(extra);
+    return pct !== null && pct >= MARGIN_TARGET;
+  };
+  if (!ok(0)) return null;
+  let extra = 0;
+  while (o.discount + extra < o.subtotal && ok(extra + 1)) extra++;
+  return extra;
+}
+
 /** A refused parcel costs the shop nothing, unless a fee was typed on the order. */
 export const returnFee = (o: Pick<FeeOrder, "carrierFee">) => o.carrierFee ?? 0;
 
