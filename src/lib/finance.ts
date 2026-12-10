@@ -77,8 +77,13 @@ export const MARGIN_TARGET = 30;
 /** The carrier's price counted before a city is picked. */
 export const ESTIMATED_DELIVERY = 30;
 
-export type MarginTone = "good" | "warn" | "bad";
-export const marginTone = (pct: number): MarginTone => (pct >= MARGIN_TARGET ? "good" : pct >= 20 ? "warn" : "bad");
+/** Where each margin band starts, %: the only place to change them (badge colours and sentences follow). */
+export const MARGIN_BANDS = { strong: 35, good: 28, warn: 20 } as const;
+
+/** strong ≥ 35, good ≥ 28, warn ≥ 20, bad below. */
+export type MarginTone = "strong" | "good" | "warn" | "bad";
+export const marginTone = (pct: number): MarginTone =>
+  pct >= MARGIN_BANDS.strong ? "strong" : pct >= MARGIN_BANDS.good ? "good" : pct >= MARGIN_BANDS.warn ? "warn" : "bad";
 
 /**
  * One order's net profit (cash on delivery - goods - the carrier's fee) and its margin on what the customer paid for

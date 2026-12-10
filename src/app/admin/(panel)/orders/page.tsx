@@ -11,7 +11,7 @@ import { orderWhatsappHref } from "@/lib/order-whatsapp-href";
 import { Pagination } from "@/components/admin/Pagination";
 import { RefreshStatuses } from "@/components/admin/RefreshStatuses";
 import { PageHeader, tdClass, thClass } from "@/components/admin/ui";
-import { MarginPill } from "@/components/admin/OrderProfit";
+import { MarginBadge } from "@/components/admin/OrderProfit";
 import { orderMargin } from "@/lib/finance";
 import { buttonClass } from "@/components/ui/button";
 import { Badge } from "@/components/ui/Badge";
@@ -388,7 +388,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                 <td className={`${tdClass} font-bold text-ink`}>{formatMAD(o.total, lang)}</td>
                 {agent ? null : (
                   <td className={tdClass}>
-                    <MarginPill pct={marginOf(o)} lang={lang} />
+                    <MarginBadge pct={marginOf(o)} lang={lang} />
                   </td>
                 )}
                 {agent ? null : (

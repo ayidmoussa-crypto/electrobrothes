@@ -243,12 +243,20 @@ test("from the free-delivery threshold the shop pays the carrier", () => {
   assert.equal(m.delivery, 30);
   assert.equal(m.net, 140);
   assert.equal(m.pct, 28);
-  assert.equal(m.tone, "warn");
+  assert.equal(m.tone, "good");
 });
 
 test("margin colours, a shop sale and a missing purchase price", () => {
-  assert.equal(marginTone(30), "good");
-  assert.equal(marginTone(29.9), "warn");
+  // The owner's four cases, and each band's edge.
+  assert.equal(marginTone(36), "strong");
+  assert.equal(marginTone(29.2), "good");
+  assert.equal(marginTone(24), "warn");
+  assert.equal(marginTone(15), "bad");
+  assert.equal(marginTone(35), "strong");
+  assert.equal(marginTone(34.9), "good");
+  assert.equal(marginTone(28), "good");
+  assert.equal(marginTone(27.9), "warn");
+  assert.equal(marginTone(20), "warn");
   assert.equal(marginTone(19.9), "bad");
   const shop = orderMargin({ total: 300, shippingFee: 0, carrierFee: 0, cityFee: 30, items: [{ unitCost: 200, quantity: 1 }], inShop: true });
   assert.equal(shop.net, 100);

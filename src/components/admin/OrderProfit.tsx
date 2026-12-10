@@ -1,19 +1,47 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { MARGIN_TARGET, marginTone, orderMargin, type FinanceOrder, type MarginTone } from "@/lib/finance";
 import { formatMAD } from "@/lib/money";
 import { useAdminTr } from "./AdminLang";
 
-/** Text and pill colours per margin band: green from the target, orange (the brand's warning) from 20%, red below. */
-export const TONE_TEXT: Record<MarginTone, string> = { good: "text-success", warn: "text-warning-text", bad: "text-danger" };
-export const TONE_PILL: Record<MarginTone, string> = { good: "bg-success-soft text-success", warn: "bg-warning-soft text-warning-text", bad: "bg-danger-soft text-danger" };
+/**
+ * The margin badge per band (lib/finance.ts MARGIN_BANDS). Strong and bad are solid like the notifications badge;
+ * at night the admin theme keeps bg-success and bg-danger at their full colour, so white text stays readable. The
+ * warning band uses the brand's warning (orange), never yellow.
+ */
+const BADGE: Record<MarginTone, string> = {
+  strong: "bg-success text-white",
+  good: "bg-success-soft text-success",
+  warn: "bg-warning-soft text-warning-text",
+  bad: "bg-danger text-white motion-safe:animate-pulse",
+};
+const SENTENCE_CLASS: Record<MarginTone, string> = {
+  strong: "font-semibold text-success",
+  good: "text-success",
+  warn: "font-semibold text-warning-text",
+  bad: "font-semibold text-danger",
+};
+const SENTENCE: Record<MarginTone, [string, string]> = {
+  strong: ["ممتاز، هامش قوي", "Excellent, a strong margin"],
+  good: ["مزيان، فالمستوى", "Good, on target"],
+  warn: ["رد البال، ما تزيدش الخصم", "Careful, no more discount"],
+  bad: ["خطر: الربح ضعيف", "Danger: the profit is weak"],
+};
 
-/** An order's margin as a small coloured pill (orders list); "—" when it cannot be known or nothing was earned. */
-export function MarginPill({ pct, lang }: { pct: number | null; lang: "ar" | "en" }) {
+const percent = (pct: number, lang: "ar" | "en") => `${pct.toLocaleString(lang === "ar" ? "ar-MA" : "en-US", { maximumFractionDigits: 1 })}%`;
+
+/** An order's margin as a rounded coloured badge; "—" when it cannot be known or nothing was earned. */
+export function MarginBadge({ pct, lang, size = "sm" }: { pct: number | null; lang: "ar" | "en"; size?: "sm" | "md" }) {
   if (pct === null) return <span className="text-warm-500">—</span>;
+  const tone = marginTone(pct);
   return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold whitespace-nowrap ${TONE_PILL[marginTone(pct)]}`} dir="ltr">
-      {pct.toLocaleString(lang === "ar" ? "ar-MA" : "en-US", { maximumFractionDigits: 1 })}%
+    <span
+      dir="ltr"
+      className={`inline-flex items-center gap-1 rounded-full font-extrabold whitespace-nowrap tabular-nums ${size === "md" ? "px-2.5 py-0.5 text-sm" : "px-2 py-0.5 text-xs"} ${BADGE[tone]}`}
+    >
+      {tone === "strong" ? <Check className={size === "md" ? "size-3.5" : "size-3"} strokeWidth={3} aria-hidden="true" /> : null}
+      {percent(pct, lang)}
     </span>
   );
 }
@@ -51,29 +79,26 @@ export function OrderProfit({
       <dl className="flex flex-col gap-1">
         {row(tr("تكلفة السلعة", "Cost of goods"), m.goods === null ? tr("ثمن الشراء ناقص", "Purchase price missing") : mad(m.goods))}
         {inShop ? null : row(tr("رسوم شركة التوصيل", "Carrier's fee"), mad(m.delivery), estimated ? tr("تقديري", "Estimated") : undefined)}
-
-
-        <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-warm-200 pt-2">
+        <div className="mt-1 flex items-center justify-between gap-3 border-t border-warm-200 pt-2">
           <dt className="font-bold text-ink">{tr("الربح الصافي", "Net profit")}</dt>
-          <dd aria-live="polite" className="flex items-baseline gap-2">
+          <dd aria-live="polite" className="flex items-center gap-2">
             <span className={`text-xl font-extrabold ${m.net === null ? "text-warm-600" : m.net < 0 ? "text-danger" : "text-ink"}`}>{m.net === null ? "—" : mad(m.net)}</span>
-            {m.pct === null || m.tone === null ? null : (
-              <span className={`rounded-full px-2 py-0.5 text-sm font-bold ${TONE_PILL[m.tone]}`} dir="ltr">
-                {m.pct.toLocaleString(lang === "ar" ? "ar-MA" : "en-US", { maximumFractionDigits: 1 })}%
-              </span>
-            )}
+            <MarginBadge pct={m.pct} lang={lang} size="md" />
           </dd>
         </div>
       </dl>
-      <p className={`mt-1 text-xs ${maxExtra === null && m.tone ? TONE_TEXT[m.tone] : "text-warm-600"}`}>
-        {m.net === null
-          ? tr("كمّل ثمن الشراء فصفحة المنتج باش يتحسب الربح.", "Add the purchase price on the product page to get the profit.")
-          : maxExtra === undefined
-            ? tr("نسبة الربح على ثمن السلعة اللي خلّص الكليان (المجموع الفرعي ناقص الخصم).", "Margin on what the customer paid for the goods (subtotal less discount).")
-            : maxExtra === null
-              ? tr(`راك تحت ${MARGIN_TARGET}%: ما تزيدش الخصم.`, `You are under ${MARGIN_TARGET}%: give no more discount.`)
-              : tr(`أقصى خصم إضافي باش تبقى فوق ${MARGIN_TARGET}%: ${mad(maxExtra)}`, `Most extra discount to stay above ${MARGIN_TARGET}%: ${mad(maxExtra)}`)}
-      </p>
+      {m.net === null ? (
+        <p className="mt-1 text-xs text-warm-600">{tr("كمّل ثمن الشراء فصفحة المنتج باش يتحسب الربح.", "Add the purchase price on the product page to get the profit.")}</p>
+      ) : (
+        <>
+          {m.tone ? <p className={`mt-1 text-xs ${SENTENCE_CLASS[m.tone]}`}>{tr(...SENTENCE[m.tone])}</p> : null}
+          {maxExtra === undefined ? null : (
+            <p className="mt-0.5 text-xs text-warm-600">
+              {tr(`أقصى خصم إضافي باش تبقى فوق ${MARGIN_TARGET}%: ${mad(maxExtra ?? 0)}`, `Most extra discount to stay above ${MARGIN_TARGET}%: ${mad(maxExtra ?? 0)}`)}
+            </p>
+          )}
+        </>
+      )}
     </div>
   );
 }
