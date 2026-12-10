@@ -15,7 +15,7 @@ import { billedLines, MANUAL_SOURCES, MANUAL_SOURCES_EN, manualTotals, priceCut,
 import { useAdminTr } from "./AdminLang";
 import { formatMAD } from "@/lib/money";
 import { OrderProfit } from "./OrderProfit";
-import { ESTIMATED_DELIVERY, maxExtraDiscount, type OrderCosts } from "@/lib/finance";
+import { ESTIMATED_DELIVERY, maxExtraDiscount } from "@/lib/finance";
 import { FormMessage, inputClass, L, Panel } from "./ui";
 
 type StartAs = keyof typeof START_AS;
@@ -32,7 +32,6 @@ export function ManualOrderForm({
   variants,
   cities,
   freeThreshold,
-  costs,
   defaults,
   agent = false,
   shopSale = false,
@@ -40,8 +39,6 @@ export function ManualOrderForm({
   variants: PickVariant[];
   cities: PickCity[];
   freeThreshold: number;
-  /** Per-order confirmation and other costs (Settings), for the margin. */
-  costs: OrderCosts;
   defaults: { name: string; phone: string };
   /** A confirmation agent: no "sold at the shop", which puts cash in the owner's hands. */
   agent?: boolean;
@@ -96,7 +93,7 @@ export function ManualOrderForm({
   const shippingAt = (d: number) => (inShop ? 0 : (shippingTyped ?? (lines.length ? suggestedShipping(subtotal, d, carrierPrice, freeThreshold) : 0)));
   const marginItems = lines.map((l) => ({ unitCost: variants.find((v) => v.id === l.variantId)?.cost ?? null, quantity: l.qty }));
   const marginShipping = shippingAt(discount);
-  const maxExtra = maxExtraDiscount({ subtotal, discount, shippingFor: shippingAt, carrierFee: inShop ? 0 : null, cityFee: carrierPrice, items: marginItems, costs, inShop });
+  const maxExtra = maxExtraDiscount({ subtotal, discount, shippingFor: shippingAt, carrierFee: inShop ? 0 : null, cityFee: carrierPrice, items: marginItems, inShop });
 
   const num = (s: string) => Math.max(0, Math.floor(Number(s) || 0));
 
@@ -232,7 +229,6 @@ export function ManualOrderForm({
         {totals.total === null ? <p className="mt-2 text-sm font-medium text-danger">{tr("الخصم أكبر من ثمن المنتجات.", "The discount is larger than the products' price.")}</p> : null}
         {!agent && lines.length && totals.total !== null ? (
           <OrderProfit
-            costs={costs}
             inShop={inShop}
             estimated={!inShop && !city}
             maxExtra={maxExtra}

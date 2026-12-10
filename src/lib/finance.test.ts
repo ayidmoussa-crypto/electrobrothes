@@ -228,22 +228,21 @@ test("one order's profit: total minus goods and the carrier, unknown without a p
   assert.deepEqual(orderProfit({ ...o, items: [{ unitCost: null, quantity: 1 }] }), { cost: null, net: null });
 });
 
-const COSTS = { confirm: 10, other: 5 };
-
-test("example 1: the customer pays the delivery, so it passes through and the margin is on the goods", () => {
-  // Goods 230, sold 330, the customer pays the city's 30 on top: 360 collected, the carrier keeps 30.
-  const m = orderMargin({ total: 360, shippingFee: 30, carrierFee: null, cityFee: 30, items: [{ unitCost: 230, quantity: 1 }], costs: COSTS });
-  assert.equal(m.net, 85);
-  assert.equal(m.paidForGoods, 330);
-  assert.equal(Math.round(m.pct!), 26);
-  assert.equal(m.tone, "warn");
+test("the owner's example: the customer pays the delivery, which only passes through to the carrier", () => {
+  // Subtotal 190, no discount, delivery 30 paid by the customer: 220 collected, goods 130, the carrier keeps 30.
+  const m = orderMargin({ total: 220, shippingFee: 30, carrierFee: null, cityFee: 30, items: [{ unitCost: 130, quantity: 1 }] });
+  assert.equal(m.delivery, 30);
+  assert.equal(m.net, 60);
+  assert.equal(m.paidForGoods, 190);
+  assert.equal(m.pct, 31.6);
+  assert.equal(m.tone, "good");
 });
 
-test("example 2: from the free-delivery threshold the shop pays the carrier", () => {
-  const m = orderMargin({ total: 500, shippingFee: 0, carrierFee: null, cityFee: 30, items: [{ unitCost: 330, quantity: 1 }], costs: COSTS });
+test("from the free-delivery threshold the shop pays the carrier", () => {
+  const m = orderMargin({ total: 500, shippingFee: 0, carrierFee: null, cityFee: 30, items: [{ unitCost: 330, quantity: 1 }] });
   assert.equal(m.delivery, 30);
-  assert.equal(m.net, 125);
-  assert.equal(m.pct, 25);
+  assert.equal(m.net, 140);
+  assert.equal(m.pct, 28);
   assert.equal(m.tone, "warn");
 });
 
@@ -251,18 +250,17 @@ test("margin colours, a shop sale and a missing purchase price", () => {
   assert.equal(marginTone(30), "good");
   assert.equal(marginTone(29.9), "warn");
   assert.equal(marginTone(19.9), "bad");
-  const shop = orderMargin({ total: 300, shippingFee: 0, carrierFee: 0, cityFee: 30, items: [{ unitCost: 200, quantity: 1 }], costs: COSTS, inShop: true });
-  assert.equal(shop.net, 95);
-  assert.equal(orderMargin({ total: 300, shippingFee: 0, carrierFee: null, cityFee: 30, items: [{ unitCost: null, quantity: 1 }], costs: COSTS }).pct, null);
+  const shop = orderMargin({ total: 300, shippingFee: 0, carrierFee: 0, cityFee: 30, items: [{ unitCost: 200, quantity: 1 }], inShop: true });
+  assert.equal(shop.net, 100);
+  assert.equal(orderMargin({ total: 300, shippingFee: 0, carrierFee: null, cityFee: 30, items: [{ unitCost: null, quantity: 1 }] }).pct, null);
 });
 
 test("the largest extra discount that keeps 30%, counting delivery coming back under the threshold", () => {
-  const base = { carrierFee: null, cityFee: 30, costs: COSTS, shippingFor: (d: number) => (1000 - d >= 500 ? 0 : 30) };
-  // Goods 500 on a 1000 sale: 455 - d >= 0.3 (1000 - d) → d <= 221.4.
+  const base = { carrierFee: null, cityFee: 30, shippingFor: (d: number) => (1000 - d >= 500 ? 0 : 30) };
+  // Goods 500 on a 1000 sale, the shop paying 30: 470 - d >= 0.3 (1000 - d) → d <= 242.8; at 243 the margin shows 30.0%.
   const extra = maxExtraDiscount({ ...base, subtotal: 1000, discount: 0, items: [{ unitCost: 500, quantity: 1 }] });
-  assert.equal(extra, 221);
-  const m = orderMargin({ total: 1000 - 221, shippingFee: 0, carrierFee: null, cityFee: 30, items: [{ unitCost: 500, quantity: 1 }], costs: COSTS });
-  assert.ok(m.pct! >= 30);
-  // Already under 30%: no room.
-  assert.equal(maxExtraDiscount({ ...base, subtotal: 330, discount: 0, shippingFor: () => 30, items: [{ unitCost: 230, quantity: 1 }] }), null);
+  assert.equal(extra, 243);
+  assert.ok(orderMargin({ total: 1000 - 243, shippingFee: 0, carrierFee: null, cityFee: 30, items: [{ unitCost: 500, quantity: 1 }] }).pct! >= 30);
+  // 70 on 330 = 21%: already under 30%, no room.
+  assert.equal(maxExtraDiscount({ ...base, subtotal: 330, discount: 0, shippingFor: () => 30, items: [{ unitCost: 260, quantity: 1 }] }), null);
 });

@@ -10,7 +10,7 @@ import { formatMAD } from "@/lib/money";
 import { useAdminTr } from "./AdminLang";
 import { OrderLinesPicker, type OrderLine, type PickVariant } from "./OrderLinesPicker";
 import { OrderProfit } from "./OrderProfit";
-import { maxExtraDiscount, type OrderCosts } from "@/lib/finance";
+import { maxExtraDiscount } from "@/lib/finance";
 import { FormMessage, inputClass, L } from "./ui";
 
 /**
@@ -25,7 +25,6 @@ export function EditOrderItems({
   shippingFee,
   discount: initialDiscount,
   fees,
-  costs,
 }: {
   orderId: string;
   variants: PickVariant[];
@@ -35,7 +34,6 @@ export function EditOrderItems({
   discount: number;
   /** What decides the carrier's cut; the owner only, with the purchase prices: no profit is shown without it. */
   fees?: { cityFee: number; carrierFee: number | null };
-  costs: OrderCosts;
 }) {
   const { tr, lang } = useAdminTr();
   const mad = (v: number) => formatMAD(v, lang);
@@ -91,10 +89,9 @@ export function EditOrderItems({
       {totals.total === null ? <p className="mt-2 text-sm font-medium text-danger">{tr("الخصم أكبر من ثمن المنتجات.", "The discount is larger than the products' price.")}</p> : null}
       {fees && lines.length && totals.total !== null ? (
         <OrderProfit
-          costs={costs}
           order={{ ...fees, total: totals.total, shippingFee: shipping, items: marginItems }}
           // The delivery here is the one typed on the order: it stays as it is whatever the discount.
-          maxExtra={maxExtraDiscount({ subtotal: totals.subtotal, discount, shippingFor: () => shipping, ...fees, items: marginItems, costs })}
+          maxExtra={maxExtraDiscount({ subtotal: totals.subtotal, discount, shippingFor: () => shipping, ...fees, items: marginItems })}
         />
       ) : null}
       {Object.keys(held).length ? <p className="mt-2 text-xs text-warm-600">{tr("الطلب مؤكَّد: القطع اللي زدتي كتنقص من المخزون، واللي حيدتي كترجع ليه.", "The order is confirmed: pieces you add come off the stock, and pieces you remove go back.")}</p> : null}

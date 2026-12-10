@@ -90,7 +90,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const dateFmt = new Intl.DateTimeFormat(adminLocale(lang), { dateStyle: "short", timeStyle: "short", timeZone: TIME_ZONE });
   const f = parseOrderFilters(await searchParams);
   const where = orderWhere(f);
-  const [orders, total, carriers, cityCounts, settings] = await Promise.all([
+  const [orders, total, carriers, cityCounts] = await Promise.all([
     db.order.findMany({
       where,
       // Waiting for a review request: the oldest delivery first, the one closest to dropping off the list.
@@ -104,14 +104,12 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
     db.carrier.findMany({ orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, logoUrl: true, isDefault: true, isActive: true, trackingUrl: true, apiBaseUrl: true } }),
     // The cities that have orders, the busiest first: the city filter lists only these.
     db.order.groupBy({ by: ["cityId"], _count: true, orderBy: { _count: { cityId: "desc" } } }),
-    db.settings.findUnique({ where: { id: 1 }, select: { confirmCostPerOrder: true, otherCostPerOrder: true } }),
   ]);
-  const costs = { confirm: settings?.confirmCostPerOrder ?? 10, other: settings?.otherCostPerOrder ?? 5 };
   // Nothing was earned on an order cancelled or sent back: no margin for those.
   const marginOf = (o: (typeof orders)[number]) =>
     ["CANCELLED", "RETURNING", "RETURNED"].includes(o.status)
       ? null
-      : orderMargin({ total: o.total, shippingFee: o.shippingFee, carrierFee: o.carrierFee, cityFee: o.city.shippingFee, items: o.items.map((i) => ({ unitCost: i.unitCost, quantity: i.quantity })), costs }).pct;
+      : orderMargin({ total: o.total, shippingFee: o.shippingFee, carrierFee: o.carrierFee, cityFee: o.city.shippingFee, items: o.items.map((i) => ({ unitCost: i.unitCost, quantity: i.quantity })) }).pct;
   const cityNames = await db.city.findMany({ where: { id: { in: cityCounts.map((c) => c.cityId) } }, select: { id: true, nameAr: true, nameEn: true } });
   const cityName = new Map(cityNames.map((c) => [c.id, lang === "en" ? c.nameEn : c.nameAr]));
   const cityOptions = cityCounts.flatMap((c) => (cityName.has(c.cityId) ? [{ id: c.cityId, name: cityName.get(c.cityId)!, count: c._count }] : []));

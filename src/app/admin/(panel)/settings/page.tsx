@@ -31,15 +31,6 @@ export default async function SettingsPage() {
           <L label={tr("حد التوصيل المجاني (درهم)", "Free delivery from (MAD)")}>
             <input name="freeShippingThreshold" type="number" min={0} defaultValue={s?.freeShippingThreshold ?? 1000} required className={inputClass} />
           </L>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <L label={tr("مصاريف التأكيد لكل طلب (درهم)", "Confirmation cost per order (MAD)")}>
-              <input name="confirmCostPerOrder" type="number" min={0} dir="ltr" defaultValue={s?.confirmCostPerOrder ?? 10} required className={inputClass} />
-            </L>
-            <L label={tr("مصاريف أخرى لكل طلب (درهم)", "Other costs per order (MAD)")}>
-              <input name="otherCostPerOrder" type="number" min={0} dir="ltr" defaultValue={s?.otherCostPerOrder ?? 5} required className={inputClass} />
-            </L>
-          </div>
-          <p className="text-xs text-warm-600">{tr("كيتنقصو من الربح ونسبة الربح اللي كيبانو ملي كتزيد ولا كتشوف طلب. صفحة المالية كتبقى بالأرقام الحقيقية.", "Taken off the profit and margin shown when you add or open an order. The finance page keeps the real figures.")}</p>
           <L label={tr("رقم واتساب المتجر (رقم مغربي، مثال: 0612345678)", "Shop WhatsApp number (Moroccan, e.g. 0612345678)")}>
             <input name="whatsappNumber" type="tel" inputMode="tel" dir="ltr" defaultValue={s?.whatsappNumber ?? ""} className={inputClass} />
           </L>

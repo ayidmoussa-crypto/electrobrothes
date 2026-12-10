@@ -1,6 +1,6 @@
 "use client";
 
-import { MARGIN_TARGET, marginTone, orderMargin, type FinanceOrder, type MarginTone, type OrderCosts } from "@/lib/finance";
+import { MARGIN_TARGET, marginTone, orderMargin, type FinanceOrder, type MarginTone } from "@/lib/finance";
 import { formatMAD } from "@/lib/money";
 import { useAdminTr } from "./AdminLang";
 
@@ -25,20 +25,18 @@ export function MarginPill({ pct, lang }: { pct: number | null; lang: "ar" | "en
  */
 export function OrderProfit({
   order,
-  costs,
   inShop = false,
   estimated = false,
   maxExtra,
 }: {
   order: FinanceOrder;
-  costs: OrderCosts;
   inShop?: boolean;
   estimated?: boolean;
   maxExtra?: number | null;
 }) {
   const { tr, lang } = useAdminTr();
   const mad = (v: number) => formatMAD(v, lang);
-  const m = orderMargin({ ...order, costs, inShop });
+  const m = orderMargin({ ...order, inShop });
   const row = (label: string, value: string, note?: string) => (
     <div className="flex justify-between gap-3">
       <dt className="text-warm-600">{label}</dt>
@@ -53,8 +51,8 @@ export function OrderProfit({
       <dl className="flex flex-col gap-1">
         {row(tr("تكلفة السلعة", "Cost of goods"), m.goods === null ? tr("ثمن الشراء ناقص", "Purchase price missing") : mad(m.goods))}
         {inShop ? null : row(tr("رسوم شركة التوصيل", "Carrier's fee"), mad(m.delivery), estimated ? tr("تقديري", "Estimated") : undefined)}
-        {inShop ? null : row(tr("التأكيد", "Confirmation"), mad(m.confirm))}
-        {row(tr("مصاريف أخرى", "Other costs"), mad(m.other))}
+
+
         <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-warm-200 pt-2">
           <dt className="font-bold text-ink">{tr("الربح الصافي", "Net profit")}</dt>
           <dd aria-live="polite" className="flex items-baseline gap-2">
@@ -71,7 +69,7 @@ export function OrderProfit({
         {m.net === null
           ? tr("كمّل ثمن الشراء فصفحة المنتج باش يتحسب الربح.", "Add the purchase price on the product page to get the profit.")
           : maxExtra === undefined
-            ? tr("نسبة الربح على ثمن السلعة اللي خلّص الكليان. بلا الإعلانات والمصاريف العامة.", "Margin on what the customer paid for the goods. Ads and general expenses not counted.")
+            ? tr("نسبة الربح على ثمن السلعة اللي خلّص الكليان (المجموع الفرعي ناقص الخصم).", "Margin on what the customer paid for the goods (subtotal less discount).")
             : maxExtra === null
               ? tr(`راك تحت ${MARGIN_TARGET}%: ما تزيدش الخصم.`, `You are under ${MARGIN_TARGET}%: give no more discount.`)
               : tr(`أقصى خصم إضافي باش تبقى فوق ${MARGIN_TARGET}%: ${mad(maxExtra)}`, `Most extra discount to stay above ${MARGIN_TARGET}%: ${mad(maxExtra)}`)}

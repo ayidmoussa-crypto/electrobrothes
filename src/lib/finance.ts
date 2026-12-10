@@ -72,9 +72,6 @@ export function orderProfit(o: FinanceOrder) {
   return { cost, net: cost === null ? null : o.total - cost - deliveryFee(o) };
 }
 
-/** Per-order costs besides goods and delivery (Settings): an estimate for bargaining, not the finance page's real pay. */
-export type OrderCosts = { confirm: number; other: number };
-
 /** The margin the owner wants to keep while bargaining, %. */
 export const MARGIN_TARGET = 30;
 /** The carrier's price counted before a city is picked. */
@@ -84,19 +81,18 @@ export type MarginTone = "good" | "warn" | "bad";
 export const marginTone = (pct: number): MarginTone => (pct >= MARGIN_TARGET ? "good" : pct >= 20 ? "warn" : "bad");
 
 /**
- * One order's profit with every cost, and its margin on what the customer paid for the goods. The carrier keeps its
- * price from the cash whoever pays the delivery; when the customer pays it, it is inside the total and passes through,
- * so the margin is taken on the total less that delivery. Sold at the shop: no carrier, no confirmation.
+ * One order's net profit (cash on delivery - goods - the carrier's fee) and its margin on what the customer paid for
+ * the goods (subtotal - discount). The carrier keeps its price from the cash whoever pays the delivery; a delivery the
+ * customer pays is inside the total and only passes through, so it stays out of the margin's base. Confirmation pay is
+ * booked in the finance page when paid, not here. Sold at the shop: no carrier.
  */
-export function orderMargin(o: FinanceOrder & { costs: OrderCosts; inShop?: boolean }) {
+export function orderMargin(o: FinanceOrder & { inShop?: boolean }) {
   const goods = o.items.some((i) => i.unitCost === null) ? null : o.items.reduce((s, i) => s + i.unitCost! * i.quantity, 0);
   const delivery = o.inShop ? 0 : deliveryFee(o);
-  const confirm = o.inShop ? 0 : o.costs.confirm;
-  const other = o.costs.other;
-  const net = goods === null ? null : o.total - goods - delivery - confirm - other;
+  const net = goods === null ? null : o.total - goods - delivery;
   const paidForGoods = o.total - (o.inShop ? 0 : o.shippingFee);
   const pct = net === null || paidForGoods <= 0 ? null : Math.round((net / paidForGoods) * 1000) / 10;
-  return { goods, delivery, confirm, other, net, paidForGoods, pct, tone: pct === null ? null : marginTone(pct) };
+  return { goods, delivery, net, paidForGoods, pct, tone: pct === null ? null : marginTone(pct) };
 }
 
 /**
@@ -111,13 +107,13 @@ export function maxExtraDiscount(o: {
   carrierFee: number | null;
   cityFee: number;
   items: FinanceOrder["items"];
-  costs: OrderCosts;
   inShop?: boolean;
 }) {
   const at = (extra: number) => {
     const discount = o.discount + extra;
     const shippingFee = o.inShop ? 0 : o.shippingFor(discount);
-    return orderMargin({ total: o.subtotal - discount + shippingFee, shippingFee, carrierFee: o.carrierFee, cityFee: o.cityFee, items: o.items, costs: o.costs, inShop: o.inShop }).pct;
+    // The share as shown (one decimal), so the colour, this figure and "under 30%" always agree on screen.
+    return orderMargin({ total: o.subtotal - discount + shippingFee, shippingFee, carrierFee: o.carrierFee, cityFee: o.cityFee, items: o.items, inShop: o.inShop }).pct;
   };
   const ok = (extra: number) => {
     const pct = at(extra);
