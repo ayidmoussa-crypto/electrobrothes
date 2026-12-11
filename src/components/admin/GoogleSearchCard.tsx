@@ -3,6 +3,8 @@ import { adminTr } from "@/lib/admin-lang";
 import { adminLocale } from "@/lib/admin-tr";
 import { searchConsole } from "@/lib/gsc";
 import { gscChange, GSC_DAYS } from "@/lib/gsc-rules";
+import { SEO_CARD } from "./seo-style";
+import { SeoConnectDialog } from "./SeoConnectDialog";
 
 /** Up or down against the 28 days before; for position, lower is better. */
 function Change({ now, before, lowerIsBetter = false }: { now: number; before: number; lowerIsBetter?: boolean }) {
@@ -11,7 +13,7 @@ function Change({ now, before, lowerIsBetter = false }: { now: number; before: n
   const good = lowerIsBetter ? pct < 0 : pct > 0;
   const Icon = pct > 0 ? ArrowUp : ArrowDown;
   return (
-    <span className={`mt-0.5 inline-flex items-center gap-0.5 text-xs font-bold ${good ? "text-success" : "text-danger"}`} dir="ltr">
+    <span className={`mt-0.5 inline-flex items-center gap-0.5 text-xs font-bold ${good ? "text-ink" : "text-danger"}`} dir="ltr">
       <Icon className="size-3" aria-hidden="true" />
       {Math.abs(pct)}%
     </span>
@@ -20,16 +22,16 @@ function Change({ now, before, lowerIsBetter = false }: { now: number; before: n
 
 /**
  * The SEO page's Google card: Search Console clicks, impressions and position over the last 28 days, then the
- * searches and pages that bring the most. Until the link is set it says so, with the steps.
+ * searches and pages that bring the most. Until the link works, a red band says so (with the steps when not set).
  */
 export async function GoogleSearchCard() {
   const [{ tr, lang }, result] = await Promise.all([adminTr(), searchConsole()]);
   const num = new Intl.NumberFormat(adminLocale(lang), { maximumFractionDigits: 1 });
   const shell = (children: React.ReactNode) => (
-    <div className="admin-card min-w-0 p-3">
-      <h2 className="mb-2 text-sm font-extrabold text-ink">{tr("بيانات Google", "Google data")}</h2>
+    <section className={`${SEO_CARD} min-w-0 p-5 md:p-6`}>
+      <h2 className="mb-2 text-base font-extrabold text-ink">{tr("بيانات Google", "Google data")}</h2>
       {children}
-    </div>
+    </section>
   );
 
   if (result.status !== "ok") {
@@ -41,14 +43,20 @@ export async function GoogleSearchCard() {
           : result.kind === "access"
             ? tr("الحساب ما عندوش الحق فهاد الموقع: زيدو كمستعمل فـ Search Console، وتأكد من GSC_SITE.", "The account cannot read this site: add it as a user in Search Console and check GSC_SITE.")
             : tr("ما قدرناش نجيبو البيانات دابا. عاود من بعد.", "Could not fetch the data now. Try again later.");
-    return shell(
-      <>
-        <p className="flex items-start gap-2 rounded-lg bg-warning-soft p-2.5 text-xs font-semibold text-warning-text">
-          <Unplug className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {why}
-        </p>
+    return (
+      <section role="status" className="flex flex-wrap items-center gap-4 rounded-[20px] bg-danger-soft p-5 md:flex-nowrap md:p-6">
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-danger">
+          <Unplug className="size-5" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1 basis-56">
+          <p className="font-extrabold text-danger">{result.status === "off" ? tr("Google Search Console مازال ما مربوطش", "Google Search Console is not connected yet") : tr("Google Search Console فيه مشكل", "Google Search Console has a problem")}</p>
+          <p className="mt-0.5 text-sm text-warm-800">
+            {result.status === "off" ? tr("بلا بيه ما كتعرفش شنو كيقلبو عليه الناس فـ Google، شحال من مرة بان المتجر، وشحال كليكاو عليه.", "Without it you cannot see what people search on Google, how often the shop shows up and how many click.") : why}
+          </p>
+        </div>
         {result.status === "off" ? (
-          <ol className="mt-2 list-decimal space-y-1 ps-5 text-xs text-warm-600">
+          <SeoConnectDialog className="max-md:w-full" label={tr("اربطو دابا", "Connect it now")} title={tr("ربط Google Search Console", "Connect Google Search Console")}>
+          <ol className="list-decimal space-y-2 ps-5 text-sm text-warm-800">
             <li>{tr("أكّد الموقع ديالك فـ Google Search Console.", "Verify your site in Google Search Console.")}</li>
             <li>{tr("دير service account فـ Google Cloud وشغّل Search Console API.", "Create a service account in Google Cloud and enable the Search Console API.")}</li>
             <li>{tr("زيد الإيميل ديالو كمستعمل للموقع فـ Search Console.", "Add its email as a user of the site in Search Console.")}</li>
@@ -56,8 +64,9 @@ export async function GoogleSearchCard() {
               {tr("حط فـ Vercel:", "Set in Vercel:")} <span dir="ltr" className="font-mono">GSC_CLIENT_EMAIL, GSC_PRIVATE_KEY, GSC_SITE</span>
             </li>
           </ol>
+          </SeoConnectDialog>
         ) : null}
-      </>,
+      </section>
     );
   }
 
@@ -104,7 +113,7 @@ export async function GoogleSearchCard() {
       </p>
       <dl className="grid grid-cols-3 gap-2 text-center">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-lg bg-white/50 p-2">
+          <div key={s.label} className="rounded-2xl bg-white p-3 ring-1 ring-warm-200">
             <dt className="text-xs text-warm-600">{s.label}</dt>
             <dd className="mt-0.5 text-xl font-extrabold text-ink tabular-nums">{s.value}</dd>
             {s.change}
@@ -125,5 +134,5 @@ export async function GoogleSearchCard() {
 }
 
 export function GoogleSearchCardSkeleton() {
-  return <div className="admin-card min-h-40 animate-pulse p-3" aria-hidden="true" />;
+  return <div className={`${SEO_CARD} min-h-24 animate-pulse`} aria-hidden="true" />;
 }

@@ -150,13 +150,18 @@ export async function siteChecks(origin: string, ui: "ar" | "en" = "ar"): Promis
 }
 
 export type SeoColorFilter = "all" | "green" | "orange" | "red";
-export type SeoSort = "asc" | "desc";
+/** asc / desc: by score (weakest / strongest first); name: alphabetical. */
+export type SeoSort = "asc" | "desc" | "name";
 export const SEO_PAGE_SIZE = 24;
 
-/** One page of the grid. Everything is filtered and sorted on saved, indexed columns. */
-export async function seoProductPage({ q, color, sort, page }: { q: string; color: SeoColorFilter; sort: SeoSort; page: number }, ui: "ar" | "en" = "ar") {
+/** One page of the list. Everything is filtered and sorted on saved, indexed columns. `suggestions`: only products with suggestions waiting. */
+export async function seoProductPage(
+  { q, color, sort, page, suggestions = false, size = SEO_PAGE_SIZE }: { q: string; color: SeoColorFilter; sort: SeoSort; page: number; suggestions?: boolean; size?: number },
+  ui: "ar" | "en" = "ar",
+) {
   const where: Prisma.ProductWhereInput = {
     ...VISIBLE,
+    ...(suggestions ? { seoSuggestions: { some: { status: "PENDING" } } } : {}),
     ...(color === "red" ? { seoScore: { lt: 50 } } : color === "orange" ? { seoScore: { gte: 50, lt: 80 } } : color === "green" ? { seoScore: { gte: 80 } } : {}),
     ...(q ? { OR: [{ nameAr: { contains: q, mode: "insensitive" } }, { nameEn: { contains: q, mode: "insensitive" } }, { brand: { name: { contains: q, mode: "insensitive" } } }] } : {}),
   };
@@ -164,9 +169,9 @@ export async function seoProductPage({ q, color, sort, page }: { q: string; colo
     db.product.count({ where }),
     db.product.findMany({
       where,
-      orderBy: [{ seoScore: sort }, { id: "asc" }],
-      skip: (page - 1) * SEO_PAGE_SIZE,
-      take: SEO_PAGE_SIZE,
+      orderBy: sort === "name" ? [{ [ui === "en" ? "nameEn" : "nameAr"]: "asc" }, { id: "asc" }] : [{ seoScore: sort }, { id: "asc" }],
+      skip: (page - 1) * size,
+      take: size,
       select: {
         id: true,
         nameAr: true,
@@ -182,7 +187,7 @@ export async function seoProductPage({ q, color, sort, page }: { q: string; colo
   ]);
   return {
     total,
-    pages: Math.max(1, Math.ceil(total / SEO_PAGE_SIZE)),
+    pages: Math.max(1, Math.ceil(total / size)),
     products: rows.map((p) => ({ id: p.id, name: ui === "en" ? p.nameEn : p.nameAr, image: p.images[0]?.url ?? null, score: p.seoScore, scoreAr: p.seoScoreAr, scoreEn: p.seoScoreEn, problems: p.seoProblems, suggestions: p._count.seoSuggestions })),
   };
 }

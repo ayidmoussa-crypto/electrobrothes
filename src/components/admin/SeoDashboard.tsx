@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Circle, CircleAlert, ExternalLink, LoaderCircle, Monitor, Smartphone, Brain, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, Check, Circle, CircleAlert, ExternalLink, LoaderCircle, Monitor, Package, Smartphone, Brain, TriangleAlert, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,8 +15,9 @@ import { AcceptAllButton, ChangesTable, SeoChangedContext } from "./SeoSuggestio
 import { useAdminTr } from "./AdminLang";
 import { FormMessage, inputClass } from "./ui";
 
-const RING = { red: "stroke-danger", orange: "stroke-warning", green: "stroke-success" };
-const TEXT = { red: "text-danger", orange: "text-warning-text", green: "text-success" };
+// The SEO page's two colours: ink when it is fine, red when it needs work.
+const RING = { red: "stroke-danger", orange: "stroke-ink", green: "stroke-ink" };
+const TEXT = { red: "text-danger", orange: "text-ink", green: "text-ink" };
 
 /** Follows the score as it changes, so an accepted suggestion is seen climbing. */
 function useCountTo(target: number) {
@@ -68,8 +69,8 @@ export function ScoreRing({ score, size = 128, label }: { score: number; size?: 
 export function StatusDot({ status }: { status: CheckStatus }) {
   const { tr } = useAdminTr();
   const look = {
-    good: { Icon: Check, cls: "bg-success-soft text-success", label: tr("مزيان", "Good") },
-    warn: { Icon: TriangleAlert, cls: "bg-warning-soft text-warning-text", label: tr("تحذير", "Warning") },
+    good: { Icon: Check, cls: "bg-warm-100 text-ink", label: tr("مزيان", "Good") },
+    warn: { Icon: TriangleAlert, cls: "bg-danger-soft text-danger", label: tr("تحذير", "Warning") },
     bad: { Icon: X, cls: "bg-danger-soft text-danger", label: tr("مشكل", "Problem") },
   }[status];
   return (
@@ -79,88 +80,81 @@ export function StatusDot({ status }: { status: CheckStatus }) {
   );
 }
 
-export function CheckRows({ rows }: { rows: TechCheck[] }) {
-  return (
-    <>
-      {rows.map((c) => (
-        <li key={c.id} className="flex items-center gap-2 py-1.5 text-sm">
-          <StatusDot status={c.status} />
-          <span className="shrink-0 font-semibold text-ink">{c.label}</span>
-          <span className="min-w-0 truncate text-xs text-warm-600" title={c.detail}>
-            {c.detail}
-          </span>
-        </li>
-      ))}
-    </>
-  );
-}
+/** Where each failing check gets fixed: the products (images, texts), or the file itself to look at. */
+const FIX: Record<string, { href: string; file?: boolean }> = {
+  alts: { href: "/admin/products" },
+  duplicates: { href: "/admin/seo?all=1&tab=weakest" },
+  short: { href: "/admin/seo?all=1&tab=weakest" },
+  sitemap: { href: "/sitemap.xml", file: true },
+  robots: { href: "/robots.txt", file: true },
+};
 
-/** Reads the live pages after the page has opened, so opening it never waits for them. */
-export function SiteCheckRows({ initial }: { initial?: TechCheck[] }) {
-  const [rows, setRows] = useState<TechCheck[] | null>(initial ?? null);
+/**
+ * The technical checks as one plain list: what works in ink, what needs work in red with where to fix it. The live
+ * pages (sitemap, robots.txt, schema...) are read after the page has opened, so opening it never waits for them.
+ */
+export function TechChecksCard({ content, initial, className = "" }: { content: TechCheck[]; initial?: TechCheck[]; className?: string }) {
+  const [site, setSite] = useState<TechCheck[] | null>(initial ?? null);
   const { tr, lang } = useAdminTr();
   useEffect(() => {
     if (initial) return;
     runSiteChecks()
-      .then(setRows)
-      .catch(() => setRows([{ id: "site", label: tr("صفحات الموقع", "Site pages"), status: "warn", detail: tr("ما قدرناش نفحصها دابا", "Could not check them now") }]));
+      .then(setSite)
+      .catch(() => setSite([{ id: "site", label: tr("صفحات الموقع", "Site pages"), status: "warn", detail: tr("ما قدرناش نفحصها دابا", "Could not check them now") }]));
   }, [initial, lang, tr]);
-  if (rows) return <CheckRows rows={rows} />;
+  const rows = [...(site ?? []), ...content];
+  const good = rows.filter((r) => r.status === "good").length;
   return (
-    <li className="flex items-center gap-2 py-1.5 text-sm text-warm-600" role="status">
-      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-      {tr("كنفحصو sitemap وrobots.txt وschema وhreflang وOpen Graph…", "Checking the sitemap, robots.txt, schema, hreflang and Open Graph…")}
-    </li>
+    <section aria-labelledby="seo-checks" className={className}>
+      <h2 id="seo-checks" className="text-base font-extrabold text-ink">
+        {tr("الفحوصات التقنية", "Technical checks")}
+        {site ? <span className="font-semibold text-warm-600 tabular-nums"> · {tr(`${good} من ${rows.length}`, `${good} of ${rows.length}`)}</span> : null}
+      </h2>
+      <ul className="mt-2 divide-y divide-warm-200">
+        {site ? null : (
+          <li className="flex items-center gap-2 py-3 text-sm text-warm-600" role="status">
+            <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+            {tr("كنفحصو sitemap وrobots.txt وschema وhreflang وOpen Graph…", "Checking the sitemap, robots.txt, schema, hreflang and Open Graph…")}
+          </li>
+        )}
+        {rows.map((c) => {
+          const ok = c.status === "good";
+          const fix = FIX[c.id];
+          return (
+            <li key={c.id} className="flex min-h-12 items-center gap-3 py-2.5 text-sm">
+              <span className="min-w-0 flex-1">
+                <span className={`block font-semibold ${ok ? "text-ink" : "text-danger"}`}>{c.label}</span>
+                {ok ? null : <span className="block text-xs text-danger">{c.detail}</span>}
+              </span>
+              {ok ? (
+                <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-ink" title={c.detail}>
+                  <Check className="size-3.5" aria-hidden="true" />
+                  {tr("خدام", "Working")}
+                </span>
+              ) : fix ? (
+                <a
+                  href={fix.href}
+                  {...(fix.file ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-bold text-danger underline-offset-4 hover:underline"
+                >
+                  {fix.file ? tr("شوفو", "View it") : tr("صلحو", "Fix it")}
+                  <ArrowRight className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
-/** Red to green, with a marker at the product's score. Runs right to left, like the page. */
+/** A thin bar for a score: ink, or red when weak. */
 function ScoreBar({ score }: { score: number }) {
   return (
-    <div className="relative h-2 rounded-full bg-linear-to-l from-danger via-warning to-success" aria-hidden="true">
-      <span className="absolute top-1/2 h-4 w-1.5 translate-x-1/2 -translate-y-1/2 rounded-full bg-ink ring-2 ring-white" style={{ insetInlineStart: `${score}%` }} />
-    </div>
-  );
-}
-
-function ProductCard({ product, onOpen }: { product: SeoGridProduct; onOpen: () => void }) {
-  const tone = scoreTone(product.score);
-  const { tr } = useAdminTr();
-  return (
-    <button type="button" onClick={onOpen} className="admin-card flex min-w-0 cursor-pointer flex-col gap-2.5 p-3 text-start transition-transform hover:-translate-y-0.5">
-      <span className="flex w-full items-center gap-2.5">
-        <span className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-warm-100">
-          {product.image ? <Image src={product.image} alt="" fill sizes="44px" unoptimized className="object-contain p-1" /> : null}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-sm font-bold text-ink" title={product.name}>
-          {product.name}
-        </span>
-        <span className={`text-xl font-extrabold ${TEXT[tone]}`} aria-label={tr(`النقطة ${product.score} من 100`, `Score ${product.score} of 100`)}>
-          {product.score}
-        </span>
-      </span>
-      <ScoreBar score={product.score} />
-      <span className="flex w-full items-center justify-between gap-2">
-        <span className="flex gap-2.5 text-xs text-warm-600">
-          <span>
-            {tr("عربية", "Arabic")} <b className={TEXT[scoreTone(product.scoreAr)]}>{product.scoreAr}</b>
-          </span>
-          <span>
-            {tr("إنجليزية", "English")} <b className={TEXT[scoreTone(product.scoreEn)]}>{product.scoreEn}</b>
-          </span>
-        </span>
-        {product.suggestions ? (
-          <span className="rounded-lg bg-yellow-500 px-2.5 py-1 text-xs font-bold text-ink">{tr(`الاقتراحات (${product.suggestions})`, `Suggestions (${product.suggestions})`)}</span>
-        ) : tone === "green" ? (
-          <span className="flex items-center gap-1 text-xs font-bold text-success">
-            <Check className="size-3.5" aria-hidden="true" />
-            {tr("ممتاز", "Excellent")}
-          </span>
-        ) : (
-          <span className="text-xs font-semibold text-warm-600">{tr(`${product.problems} مشاكل`, `${product.problems} problems`)}</span>
-        )}
-      </span>
-    </button>
+    <span className="block h-1 w-14 overflow-hidden rounded-full bg-warm-200 max-sm:hidden" aria-hidden="true">
+      <span className={`block h-full rounded-full ${score < 50 ? "bg-danger" : "bg-ink"}`} style={{ width: `${score}%` }} />
+    </span>
   );
 }
 
@@ -441,8 +435,8 @@ export function SeoDrawer({ productId, initialDetail, onClose }: { productId: st
   );
 }
 
-/** The cards, and the drawer they open. The score on a card updates as soon as the page refreshes. */
-export function SeoGrid({ products, openId, initialDetail }: { products: SeoGridProduct[]; openId?: string; initialDetail?: SeoDetail }) {
+/** The products as a table, and the drawer a row opens. The scores update as soon as the page refreshes. */
+export function SeoTable({ products, openId, initialDetail }: { products: SeoGridProduct[]; openId?: string; initialDetail?: SeoDetail }) {
   const [open, setOpen] = useState<string | null>(openId ?? null);
   const close = useCallback(() => setOpen(null), []);
   const { tr } = useAdminTr();
@@ -454,18 +448,65 @@ export function SeoGrid({ products, openId, initialDetail }: { products: SeoGrid
   );
   if (!products.length) {
     return (
-      <p className="admin-card flex items-center gap-2 p-4 text-sm text-warm-600">
+      <p className="flex items-center gap-2 py-6 text-sm text-warm-600">
         <Circle className="size-4" aria-hidden="true" />
-        {tr("ما كاين حتى منتج بهاد البحث.", "No product matches this search.")}
+        {tr("ما كاين حتى منتج هنا.", "No product here.")}
       </p>
     );
   }
+  const th = "px-2 py-2.5 text-start text-xs font-semibold whitespace-nowrap text-warm-600 first:ps-0 last:pe-0";
+  const td = "px-2 py-2.5 whitespace-nowrap tabular-nums first:ps-0 last:pe-0";
   return (
     <>
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {products.map((p) => (
-          <ProductCard key={p.id} product={p} onOpen={() => setOpen(p.id)} />
-        ))}
+      {/* Scrolls sideways on phones instead of squeezing the numbers. */}
+      <div className="-mx-1 overflow-x-auto px-1">
+        <table className="w-full text-sm sm:min-w-[34rem]">
+          <thead className="border-b border-warm-200">
+            <tr>
+              <th scope="col" className={th}>{tr("المنتج", "Product")}</th>
+              <th scope="col" className={th}>{tr("النقطة", "Score")}</th>
+              <th scope="col" className={`${th} max-sm:hidden`}>{tr("عربية", "Arabic")}</th>
+              <th scope="col" className={`${th} max-sm:hidden`}>EN</th>
+              <th scope="col" className={th}>{tr("اقتراحات", "Suggestions")}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-warm-200">
+            {products.map((p) => (
+              <tr key={p.id} onClick={() => setOpen(p.id)} className="cursor-pointer transition-colors hover:bg-warm-100/60">
+                <td className={td}>
+                  <button type="button" onClick={() => setOpen(p.id)} className="flex max-w-64 cursor-pointer items-center gap-2.5 rounded-lg text-start max-sm:max-w-44 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-yellow-300">
+                    <span className="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-warm-100">
+                      {p.image ? <Image src={p.image} alt="" fill sizes="36px" unoptimized className="object-contain p-0.5" /> : <Package className="size-4 text-warm-500" aria-hidden="true" />}
+                    </span>
+                    <span className="truncate font-semibold text-ink" title={p.name}>
+                      {p.name}
+                    </span>
+                  </button>
+                </td>
+                <td className={td}>
+                  <span className="flex items-center gap-2">
+                    <b className={`min-w-7 ${TEXT[scoreTone(p.score)]}`}>{p.score}</b>
+                    <ScoreBar score={p.score} />
+                  </span>
+                </td>
+                <td className={`${td} max-sm:hidden ${TEXT[scoreTone(p.scoreAr)]}`}>{p.scoreAr}</td>
+                <td className={`${td} max-sm:hidden ${TEXT[scoreTone(p.scoreEn)]}`}>{p.scoreEn}</td>
+                <td className={td}>
+                  {p.suggestions ? (
+                    <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-bold text-danger">{tr(`${p.suggestions} اقتراحات`, `${p.suggestions} suggestions`)}</span>
+                  ) : scoreTone(p.score) === "green" ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-ink">
+                      <Check className="size-3.5" aria-hidden="true" />
+                      {tr("ممتاز", "Excellent")}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-warm-600">{tr(`${p.problems} مشاكل`, `${p.problems} problems`)}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       {open && inBrowser ? <SeoDrawer productId={open} initialDetail={open === openId ? initialDetail : undefined} onClose={close} /> : null}
     </>

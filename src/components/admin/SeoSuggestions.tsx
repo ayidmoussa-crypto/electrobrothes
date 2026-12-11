@@ -57,14 +57,14 @@ function ChangeRow({ row }: { row: SuggestionView }) {
 
   const waiting = row.status === "PENDING";
   return (
-    <li className={`border-b border-warm-200 last:border-0 ${waiting && row.approval ? "bg-warning-soft" : ""}`}>
+    <li className={`border-b border-warm-200 last:border-0 ${waiting && row.approval ? "bg-danger-soft" : ""}`}>
       <div className="flex items-center gap-1 pe-1">
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 ps-2 text-start md:min-h-9">
           <ChevronDown className={`size-3.5 shrink-0 text-warm-600 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-          <span className={`w-28 shrink-0 truncate text-xs font-semibold md:w-44 ${waiting && row.approval ? "text-warning-text" : "text-warm-800"}`} title={row.label}>
+          <span className={`w-28 shrink-0 truncate text-xs font-semibold md:w-44 ${waiting && row.approval ? "text-danger" : "text-warm-800"}`} title={row.label}>
             {row.label}
           </span>
-          {row.oldLines.length === 0 ? <span className="shrink-0 rounded bg-yellow-100 px-1.5 text-xs font-semibold text-yellow-900">{tr("جديد", "New")}</span> : null}
+          {row.oldLines.length === 0 ? <span className="shrink-0 rounded bg-warm-100 px-1.5 text-xs font-semibold text-ink">{tr("جديد", "New")}</span> : null}
           {/* bdi: Latin values keep their reading order but stay in the same column as Arabic ones. */}
           <span className="min-w-0 flex-1 truncate text-sm text-warm-800">
             <bdi>{row.preview}</bdi>
@@ -93,7 +93,7 @@ function ChangeRow({ row }: { row: SuggestionView }) {
           {row.oldLines.length ? <FullValue title={tr("القديم", "Old")} lines={row.oldLines} /> : null}
           <FullValue title={waiting ? tr("الجديد", "New") : tr("المطبق", "Applied")} lines={row.newLines} />
           {row.needsCheck ? (
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-warning-text md:col-span-2">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-danger md:col-span-2">
               <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />
               {tr("Claude ما متأكدش من هاد المواصفة. زيدها يدوياً من صفحة المنتج ملي تتأكد.", "Claude is not sure of this spec. Add it by hand on the product page once you have checked it.")}
             </p>
@@ -250,7 +250,7 @@ export function SeoPanel({ productId, score, missing, changes }: { productId: st
 }
 
 export function ScoreBadge({ score }: { score: number }) {
-  const tone = { green: "bg-success-soft text-success", orange: "bg-warning-soft text-warning-text", red: "bg-danger-soft text-danger" }[scoreTone(score)];
+  const tone = { green: "bg-warm-100 text-ink", orange: "bg-warm-100 text-ink", red: "bg-danger-soft text-danger" }[scoreTone(score)];
   const { tr } = useAdminTr();
   return (
     <span className={`inline-grid min-w-10 place-items-center rounded-full px-2 py-0.5 text-sm font-extrabold ${tone}`} title={tr(`${score} من 100`, `${score} of 100`)}>
