@@ -19,6 +19,7 @@ import { requireStaff } from "@/lib/admin";
 import { ageLabel, filterQuery, orderWhere, parseOrderFilters, type OrderFilters } from "@/lib/admin-orders";
 import { OrderBoard, type BoardColumn, type BoardOrder } from "@/components/admin/OrderBoard";
 import { OrderCards } from "@/components/admin/OrderCards";
+import { ProductFilter, type ProductOption } from "@/components/admin/ProductFilter";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { orderSourceLabel } from "@/lib/manual-order";
@@ -77,6 +78,33 @@ const orderCard = {
   },
 } satisfies Prisma.OrderSelect;
 
+/**
+ * Every product found in orders, the most ordered first, with its number of orders: the product filter lists these.
+ * A line whose product was deleted keeps the name saved on it (lib/admin-orders.ts productKey).
+ */
+async function productOptions(lang: "ar" | "en"): Promise<ProductOption[]> {
+  const rows = await db.$queryRaw<{ key: string; nameAr: string; nameEn: string; image: string | null; count: number; active: boolean | null }[]>`
+    SELECT COALESCE(p."id", 'n:' || i."nameAr") AS "key",
+           MAX(COALESCE(p."nameAr", i."nameAr")) AS "nameAr",
+           MAX(COALESCE(p."nameEn", i."nameEn")) AS "nameEn",
+           (SELECT im."url" FROM "ProductImage" im WHERE im."productId" = p."id" ORDER BY im."sortOrder" LIMIT 1) AS "image",
+           COUNT(DISTINCT i."orderId")::int AS "count",
+           BOOL_OR(p."isActive") AS "active"
+    FROM "OrderItem" i
+    LEFT JOIN "Variant" v ON v."id" = i."variantId"
+    LEFT JOIN "Product" p ON p."id" = v."productId"
+    GROUP BY 1, p."id"
+    ORDER BY "count" DESC, 2`;
+  return rows.map((r) => ({
+    key: r.key,
+    name: lang === "en" ? r.nameEn : r.nameAr,
+    other: lang === "en" ? r.nameAr : r.nameEn,
+    image: r.image,
+    count: r.count,
+    state: r.active === null ? "deleted" : r.active ? "shown" : "hidden",
+  }));
+}
+
 async function loadBoard(f: OrderFilters) {
   const where = orderWhere(f);
   const [sums, ...lists] = await Promise.all([
@@ -95,7 +123,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const timeFmt = new Intl.DateTimeFormat(adminLocale(lang), { timeStyle: "short", timeZone: TIME_ZONE });
   const f = parseOrderFilters(await searchParams);
   const where = orderWhere(f);
-  const [orders, total, carriers, cityCounts] = await Promise.all([
+  const [orders, total, carriers, cityCounts, products] = await Promise.all([
     db.order.findMany({
       where,
       // Waiting for a review request: the oldest delivery first, the one closest to dropping off the list.
@@ -109,6 +137,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
     db.carrier.findMany({ orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, logoUrl: true, isDefault: true, isActive: true, trackingUrl: true, apiBaseUrl: true } }),
     // The cities that have orders, the busiest first: the city filter lists only these.
     db.order.groupBy({ by: ["cityId"], _count: true, orderBy: { _count: { cityId: "desc" } } }),
+    productOptions(lang),
   ]);
   // Nothing was earned on an order cancelled or sent back: no margin for those.
   const marginOf = (o: (typeof orders)[number]) =>
@@ -229,7 +258,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
         {f.view ? <input type="hidden" name="view" value={f.view} /> : null}
         <label className="flex min-w-0 flex-col gap-1 text-xs text-warm-600 max-lg:basis-full">
           <span className="max-lg:sr-only">{tr("بحث", "Search")}</span>
-          <input name="q" type="search" defaultValue={f.q} placeholder={tr("رقم الطلب، التتبع، الاسم أو الهاتف", "Order number, tracking, name or phone")} className={`${input} w-56 max-lg:w-full`} />
+          <input name="q" type="search" defaultValue={f.q} placeholder={tr("رقم الطلب، التتبع، الاسم، الهاتف أو المنتج", "Order number, tracking, name, phone or product")} className={`${input} w-56 max-lg:w-full`} />
         </label>
         {/* On the board each status is a column already. */}
         <label className={`flex min-w-0 flex-col gap-1 text-xs text-warm-600 max-lg:flex-1 ${board ? "lg:hidden" : ""}`}>
@@ -254,6 +283,11 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
             ))}
           </Select>
         </label>
+        {/* Phones: on its own row, under status and city. Keyed by the choice so a new page starts from the URL's. */}
+        <div className="flex min-w-0 flex-col gap-1 text-xs text-warm-600 max-lg:order-last max-lg:basis-full">
+          <span className="max-lg:sr-only" aria-hidden="true">{tr("المنتج", "Product")}</span>
+          <ProductFilter key={f.products?.join("|")} options={products} defaultValue={f.products ?? []} className={`${input} w-52 max-lg:w-full`} />
+        </div>
         {/* Hidden on phones, but a date chosen on desktop still travels with the search. */}
         <label className="flex flex-col gap-1 text-xs text-warm-600 max-lg:hidden">
           {tr("من", "From")}
@@ -288,7 +322,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
         <Link
           href={`/admin/orders${filterQuery({ page: 1, view: f.view })}`}
           aria-label={tr("مسح", "Clear")}
-          className={buttonClass({ variant: "ghost", className: `shrink-0 max-lg:size-11! max-lg:px-0! ${f.q || f.status || f.city || f.from || f.to || f.risky || f.reviewAsk || f.msg ? "" : "max-lg:hidden"}` })}
+          className={buttonClass({ variant: "ghost", className: `shrink-0 max-lg:size-11! max-lg:px-0! ${f.q || f.status || f.city || f.products?.length || f.from || f.to || f.risky || f.reviewAsk || f.msg ? "" : "max-lg:hidden"}` })}
         >
           <X className="size-4.5 lg:hidden" aria-hidden="true" />
           <span className="max-lg:hidden">{tr("مسح", "Clear")}</span>

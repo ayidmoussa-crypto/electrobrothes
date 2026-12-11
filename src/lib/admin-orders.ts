@@ -6,9 +6,10 @@ import { moroccanDate } from "./time";
 
 /**
  * `view: "board"` shows the orders as columns by status (desktop) instead of the table. `reviewAsk`: delivered orders
- * still waiting for their review request (lib/reviews/ask.ts), oldest delivery first.
+ * still waiting for their review request (lib/reviews/ask.ts), oldest delivery first. `products`: orders holding any of
+ * these products (productKey), whatever else is in them.
  */
-export type OrderFilters = { status?: OrderStatus; q?: string; city?: string; risky?: boolean; reviewAsk?: boolean; msg?: MessageFilter; from?: string; to?: string; page: number; view?: "board" };
+export type OrderFilters = { status?: OrderStatus; q?: string; city?: string; products?: string[]; risky?: boolean; reviewAsk?: boolean; msg?: MessageFilter; from?: string; to?: string; page: number; view?: "board" };
 
 /** WhatsApp messages: review request sent, offer sent, cancelled with no "why?" message yet. */
 const MESSAGE_FILTERS = ["review_sent", "offer_sent", "cancel_nomsg"] as const;
@@ -23,6 +24,25 @@ type Raw = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
 const isoDate = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 
+/**
+ * A product in the orders filter: its id, or "n:" + the name saved on the order line when the line lost its product
+ * (deleted from the catalogue), so old orders can still be found.
+ */
+export const productKey = (productId: string | null, lineName: string) => (productId ?? `n:${lineName}`);
+const MAX_PRODUCTS = 20;
+
+/** Order lines of any of these products (productKey). */
+export function productLinesWhere(keys: string[]): Prisma.OrderItemWhereInput {
+  const ids = keys.filter((k) => !k.startsWith("n:"));
+  const names = keys.filter((k) => k.startsWith("n:")).map((k) => k.slice(2));
+  return {
+    OR: [
+      ...(ids.length ? [{ variant: { productId: { in: ids } } }] : []),
+      ...(names.length ? [{ variantId: null, nameAr: { in: names } }] : []),
+    ],
+  };
+}
+
 export function parseOrderFilters(raw: Raw): OrderFilters {
   const status = one(raw.status) as OrderStatus | undefined;
   return {
@@ -30,6 +50,8 @@ export function parseOrderFilters(raw: Raw): OrderFilters {
     q: one(raw.q)?.slice(0, 80),
     // A city's id: anything longer than an id is ignored.
     city: one(raw.city)?.slice(0, 40),
+    // ?product=…&product=…: several may be picked.
+    products: [...new Set([raw.product ?? []].flat().map((p) => p.trim().slice(0, 160)).filter(Boolean))].slice(0, MAX_PRODUCTS),
     risky: raw.risky === "1",
     reviewAsk: raw.review === "ask",
     msg: MESSAGE_FILTERS.find((m) => m === one(raw.msg)),
@@ -54,6 +76,8 @@ export function orderWhere(f: OrderFilters, now = new Date()): Prisma.OrderWhere
   return {
     ...(f.status ? { status: f.status } : {}),
     ...(f.city ? { cityId: f.city } : {}),
+    // In AND: "awaiting a review request" sets its own condition on the lines.
+    ...(f.products?.length ? { AND: [{ items: { some: productLinesWhere(f.products) } }] } : {}),
     ...(f.risky ? { riskScore: { gte: 30 } } : {}),
     ...(f.reviewAsk ? awaitingReviewAskWhere(now) : {}),
     // After the status: "cancelled, no message" narrows to cancelled orders whatever status was picked.
@@ -72,6 +96,18 @@ export function orderWhere(f: OrderFilters, now = new Date()): Prisma.OrderWhere
             { number: { contains: f.q.toUpperCase() } },
             { trackingNumber: { contains: f.q, mode: "insensitive" } },
             { customerName: { contains: f.q, mode: "insensitive" } },
+            // A product's name (as saved on the order, Arabic or English) or its SKU.
+            {
+              items: {
+                some: {
+                  OR: [
+                    { nameAr: { contains: f.q, mode: "insensitive" } },
+                    { nameEn: { contains: f.q, mode: "insensitive" } },
+                    { sku: { contains: f.q, mode: "insensitive" } },
+                  ],
+                },
+              },
+            },
             ...(phone ? [{ phone }] : []),
           ],
         }
@@ -94,6 +130,7 @@ export function filterQuery(f: Partial<OrderFilters>) {
   if (f.status) s.set("status", f.status);
   if (f.q) s.set("q", f.q);
   if (f.city) s.set("city", f.city);
+  for (const p of f.products ?? []) s.append("product", p);
   if (f.risky) s.set("risky", "1");
   if (f.reviewAsk) s.set("review", "ask");
   if (f.msg) s.set("msg", f.msg);

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ageLabel, filterQuery, parseOrderFilters } from "./admin-orders";
+import { ageLabel, filterQuery, orderWhere, parseOrderFilters, productKey, productLinesWhere } from "./admin-orders";
 import { test } from "node:test";
 import { assessRisk, canSetPrepaid, couponUseChange, deleteBlock, deliveredByHand, holdsCouponUse, undoesDelivery, cashToCollect, orderNumberAfter, ORDER_NUMBER, paymentState, shipBlock, transitionPlan } from "./order-rules";
 
@@ -31,6 +31,29 @@ test("board cards: age in minutes, hours, days, then the date; the view stays in
   assert.equal(filterQuery({ reviewAsk: true, page: 1 }), "?review=ask");
   assert.equal(parseOrderFilters({ city: "c1" }).city, "c1");
   assert.equal(filterQuery({ city: "c1", status: "CONFIRMED", page: 1 }), "?status=CONFIRMED&city=c1");
+  // Products: several, kept in the URL and read back the same.
+  const products = parseOrderFilters({ product: ["p1", " n:سماعة قديمة ", "p1", ""] }).products;
+  assert.deepEqual(products, ["p1", "n:سماعة قديمة"]);
+  assert.deepEqual(parseOrderFilters({ product: "p2" }).products, ["p2"]);
+  assert.deepEqual(parseOrderFilters({}).products, []);
+  assert.equal(parseOrderFilters({ product: Array.from({ length: 30 }, (_, i) => `p${i}`) }).products?.length, 20);
+  const qs = filterQuery({ products, city: "c1", page: 1 });
+  assert.deepEqual(parseOrderFilters(Object.fromEntries([...new URLSearchParams(qs).keys()].map((k) => [k, new URLSearchParams(qs).getAll(k)]))).products, products);
+});
+
+test("the product filter finds an order by any of its lines, even a deleted product", () => {
+  assert.equal(productKey("p1", "x"), "p1");
+  assert.equal(productKey(null, "سماعة"), "n:سماعة");
+  assert.deepEqual(productLinesWhere(["p1", "p2", "n:سماعة"]), {
+    OR: [{ variant: { productId: { in: ["p1", "p2"] } } }, { variantId: null, nameAr: { in: ["سماعة"] } }],
+  });
+  // Works next to "awaiting a review request", which has its own condition on the lines.
+  const w = orderWhere({ page: 1, products: ["p1"], reviewAsk: true });
+  assert.ok(w.items && "none" in w.items);
+  assert.deepEqual(w.AND, [{ items: { some: { OR: [{ variant: { productId: { in: ["p1"] } } }] } } }]);
+  assert.equal(orderWhere({ page: 1 }).AND, undefined);
+  // The big search looks in the products' names and SKUs too.
+  assert.ok(JSON.stringify(orderWhere({ page: 1, q: "T13" }).OR).includes('"nameAr":{"contains":"T13","mode":"insensitive"}'));
 });
 
 test("only orders that never left the shop can be deleted, and never one with a review", () => {
