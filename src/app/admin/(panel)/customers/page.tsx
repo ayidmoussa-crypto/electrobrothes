@@ -10,6 +10,8 @@ import { db } from "@/lib/db";
 import { formatMAD } from "@/lib/money";
 import { clampPage, parsePage } from "@/lib/pagination";
 import { formatMoroccanPhone } from "@/lib/phone";
+import { whatsappAppLink } from "@/lib/order-whatsapp";
+import { WhatsAppAppLink } from "@/components/admin/WhatsAppAppLink";
 import { TIME_ZONE } from "@/lib/time";
 import { adminTitle } from "@/lib/admin-title";
 
@@ -151,16 +153,14 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
                   <td className={`${tdClass} font-semibold text-ink tabular-nums`}>{b.spent ? formatMAD(b.spent, lang) : "—"}</td>
                   <td className={`${tdClass} text-sm`}>{dayFmt.format(b.last)}</td>
                   <td className={tdClass}>
-                    <a
-                      href={`https://wa.me/${b.phone.replace(/\D/g, "")}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <WhatsAppAppLink
+                      href={whatsappAppLink(b.phone)}
                       aria-label={tr(`واتساب ${b.name}`, `WhatsApp ${b.name}`)}
                       title={tr("واتساب", "WhatsApp")}
                       className="grid size-9 place-items-center rounded-full bg-whatsapp text-ink transition-opacity hover:opacity-85"
                     >
                       <MessageCircle className="size-4" aria-hidden="true" />
-                    </a>
+                    </WhatsAppAppLink>
                   </td>
                 </tr>
               ))}

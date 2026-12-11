@@ -15,6 +15,8 @@ import { adminTr } from "@/lib/admin-lang";
 import { db } from "@/lib/db";
 import { giveawayPhase } from "@/lib/giveaway-rules";
 import { formatMoroccanPhone, whatsappDigits } from "@/lib/phone";
+import { whatsappAppLink } from "@/lib/order-whatsapp";
+import { WhatsAppAppLink } from "@/components/admin/WhatsAppAppLink";
 import { TIME_ZONE, toMoroccanInput } from "@/lib/time";
 import { adminTitle } from "@/lib/admin-title";
 
@@ -136,9 +138,9 @@ export default async function EditGiveawayPage({ params, searchParams }: PagePro
                         <td className={tdClass}>
                           <span dir="ltr">{formatMoroccanPhone(e.phone)}</span>
                           {wa && e.winnerRank ? (
-                            <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer" className="ms-2 font-semibold text-ink underline underline-offset-4">
+                            <WhatsAppAppLink href={whatsappAppLink(wa)} className="ms-2 font-semibold text-ink underline underline-offset-4">
                               {tr("واتساب", "WhatsApp")}
-                            </a>
+                            </WhatsAppAppLink>
                           ) : null}
                         </td>
                         <td className={tdClass}>{date.format(e.createdAt)}</td>

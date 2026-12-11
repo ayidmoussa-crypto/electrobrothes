@@ -9,7 +9,8 @@ import { buttonClass } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/admin";
 import { adminTr } from "@/lib/admin-lang";
 import { db } from "@/lib/db";
-import { whatsappLink } from "@/lib/order-whatsapp";
+import { whatsappAppLink } from "@/lib/order-whatsapp";
+import { WhatsAppAppLink } from "@/components/admin/WhatsAppAppLink";
 import { isActive, PROBLEM_CATEGORIES, STATUS_LABEL, STATUS_TONE, SUPPORT_LESSON_MAX, warrantyState, type ProblemCategory } from "@/lib/support/rules";
 import { adminTitle } from "@/lib/admin-title";
 
@@ -45,10 +46,10 @@ export default async function SupportTicketPage({ params }: PageProps<"/admin/su
         title={ticket.productName}
         description={`${ticket.order.customerName} · ${ticket.order.number} · ${date.format(ticket.createdAt)}`}
         actions={
-          <a href={whatsappLink(ticket.order.phone, `السلام عليكم ${first}، معك ElectroBrothers بخصوص المشكل ديال ${ticket.productName}.`)} target="_blank" rel="noreferrer" className={buttonClass({ variant: "outline" })}>
+          <WhatsAppAppLink href={whatsappAppLink(ticket.order.phone, `السلام عليكم ${first}، معك ElectroBrothers بخصوص المشكل ديال ${ticket.productName}.`)} className={buttonClass({ variant: "outline" })}>
             <MessageCircle className="size-4 text-whatsapp" aria-hidden="true" />
             {tr("واتساب الزبون", "WhatsApp the customer")}
-          </a>
+          </WhatsAppAppLink>
         }
       />
 

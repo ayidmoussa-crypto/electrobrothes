@@ -30,7 +30,8 @@ import { formatMAD } from "@/lib/money";
 import { allowedNext, cashToCollect, type OrderStatus } from "@/lib/order-rules";
 import { formatMoroccanPhone } from "@/lib/phone";
 import { reviewLink } from "@/lib/reviews/customer";
-import { whatsappLink } from "@/lib/order-whatsapp";
+import { whatsappAppLink } from "@/lib/order-whatsapp";
+import { WhatsAppAppLink } from "@/components/admin/WhatsAppAppLink";
 import { supportLink } from "@/lib/support/customer";
 import { supportWhatsappMessage } from "@/lib/support/rules";
 import { buttonClass } from "@/components/ui/button";
@@ -395,15 +396,13 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
           {order.status === "DELIVERED" && !agent ? (
             <Panel title={tr("الدعم التقني", "Technical support")}>
               <p className="text-sm text-warm-600">{tr("صيفط للزبون الرابط ديال الدعم: يكتب المشكل والمساعد يعاونو يحلو.", "Send the customer their support link: they describe the problem and the assistant helps them fix it.")}</p>
-              <a
-                href={whatsappLink(order.phone, supportWhatsappMessage(order.customerName, supportLink(order.id)))}
-                target="_blank"
-                rel="noopener noreferrer"
+              <WhatsAppAppLink
+                href={whatsappAppLink(order.phone, supportWhatsappMessage(order.customerName, supportLink(order.id)))}
                 className={buttonClass({ variant: "outline", className: "mt-2 w-full" })}
               >
                 <MessageCircle className="size-4 text-whatsapp" aria-hidden="true" />
                 {tr("صيفط رابط الدعم فواتساب", "Send the support link on WhatsApp")}
-              </a>
+              </WhatsAppAppLink>
               <a href={supportLink(order.id)} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs text-warm-600 underline underline-offset-2">
                 {tr("رابط الدعم ديال هاد الطلب", "This order's support link")}
               </a>

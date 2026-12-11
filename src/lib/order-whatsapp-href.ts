@@ -1,5 +1,5 @@
 import "server-only";
-import { confirmationText, whatsappLink } from "./order-whatsapp";
+import { confirmationText, whatsappAppLink } from "./order-whatsapp";
 import { reviewLink } from "./reviews/customer";
 import { whatsappKind } from "./reviews/ask";
 import { reviewWhatsappMessage } from "./reviews/rules";
@@ -23,6 +23,6 @@ type WaOrder = {
  */
 export function orderWhatsappHref(o: WaOrder) {
   return whatsappKind(o.status) === "review"
-    ? whatsappLink(o.phone, reviewWhatsappMessage(o.customerName, o.items.map((i) => i.nameAr), reviewLink(o.id)))
-    : whatsappLink(o.phone, confirmationText({ ...o, prepaid: o.prepaidAt !== null }));
+    ? whatsappAppLink(o.phone, reviewWhatsappMessage(o.customerName, o.items.map((i) => i.nameAr), reviewLink(o.id)))
+    : whatsappAppLink(o.phone, confirmationText({ ...o, prepaid: o.prepaidAt !== null }));
 }

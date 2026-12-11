@@ -8,7 +8,9 @@ import { useState, useTransition } from "react";
 import { approveReview, rejectReview, suggestReviewReply, type ReviewActionState } from "@/app/actions/admin-reviews";
 import { Badge } from "@/components/ui/Badge";
 import { buttonClass } from "@/components/ui/button";
+import { whatsappAppLink } from "@/lib/order-whatsapp";
 import { useAdminTr } from "./AdminLang";
+import { WhatsAppAppLink } from "./WhatsAppAppLink";
 import { FormMessage, inputClass } from "./ui";
 
 export type ReviewRow = {
@@ -101,10 +103,10 @@ export function ReviewCard({ review }: { review: ReviewRow }) {
               <Phone className="size-4" aria-hidden="true" />
               {tr("اتصال", "Call")}
             </a>
-            <a href={`https://wa.me/${review.order.phone.replace("+", "")}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-whatsapp px-3 text-sm font-semibold text-ink hover:opacity-90">
+            <WhatsAppAppLink href={whatsappAppLink(review.order.phone)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-whatsapp px-3 text-sm font-semibold text-ink hover:opacity-90">
               <MessageCircle className="size-4" aria-hidden="true" />
               {tr("واتساب", "WhatsApp")}
-            </a>
+            </WhatsAppAppLink>
             <Link href={`/admin/orders/${review.order.id}`} className="text-xs font-semibold text-warning-text underline underline-offset-2">
               {tr("الطلب", "Order")} {review.order.number}
             </Link>

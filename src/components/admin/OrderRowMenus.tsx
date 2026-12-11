@@ -6,6 +6,7 @@ import { markConfirmSent, markReviewAsked, setOrderStatus, setPrepaid, type Acti
 import { whatsappKind } from "@/lib/reviews/ask";
 import { allowedNext, canSetPrepaid, deliveredByHand, holdsStock, ORDER_STATUSES, paymentState, undoesDelivery, type OrderStatus } from "@/lib/order-rules";
 import { useConfirm } from "./ConfirmDialog";
+import { WhatsAppAppLink } from "./WhatsAppAppLink";
 import { PillMenu, type PillOption } from "./PillMenu";
 import { statusLabel } from "./ui";
 import { useAdminTr } from "./AdminLang";
@@ -221,11 +222,9 @@ export function WhatsAppConfirm({
   const label = review ? tr("رسالة طلب التقييم فواتساب", "Review request on WhatsApp") : tr("رسالة التأكيد فواتساب", "Confirmation message on WhatsApp");
   const Icon = review ? Star : MessageCircle;
   return (
-    <a
+    <WhatsAppAppLink
       href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={() => {
+      onOpen={() => {
         if (status === "NEW") start(() => markConfirmSent(orderId));
         if (review) start(() => markReviewAsked(orderId));
       }}
@@ -241,6 +240,6 @@ export function WhatsAppConfirm({
     >
       <Icon className={panel ? "size-6" : "size-4"} aria-hidden="true" />
       {panel ? (review ? tr("التقييم", "Review") : tr("واتساب", "WhatsApp")) : compact ? null : review ? tr("طلب التقييم فواتساب", "Ask for a review on WhatsApp") : tr("تأكيد عبر واتساب", "Confirm on WhatsApp")}
-    </a>
+    </WhatsAppAppLink>
   );
 }
