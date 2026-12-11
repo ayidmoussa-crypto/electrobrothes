@@ -4,7 +4,7 @@ import { adminLocale } from "@/lib/admin-tr";
 import { searchConsole } from "@/lib/gsc";
 import { gscChange, GSC_DAYS } from "@/lib/gsc-rules";
 import { SEO_CARD } from "./seo-style";
-import { SeoConnectDialog } from "./SeoConnectDialog";
+import { AdminDialog } from "./AdminDialog";
 
 /** Up or down against the 28 days before; for position, lower is better. */
 function Change({ now, before, lowerIsBetter = false }: { now: number; before: number; lowerIsBetter?: boolean }) {
@@ -55,7 +55,7 @@ export async function GoogleSearchCard() {
           </p>
         </div>
         {result.status === "off" ? (
-          <SeoConnectDialog className="max-md:w-full" label={tr("اربطو دابا", "Connect it now")} title={tr("ربط Google Search Console", "Connect Google Search Console")}>
+          <AdminDialog className="max-md:w-full" label={tr("اربطو دابا", "Connect it now")} title={tr("ربط Google Search Console", "Connect Google Search Console")}>
           <ol className="list-decimal space-y-2 ps-5 text-sm text-warm-800">
             <li>{tr("أكّد الموقع ديالك فـ Google Search Console.", "Verify your site in Google Search Console.")}</li>
             <li>{tr("دير service account فـ Google Cloud وشغّل Search Console API.", "Create a service account in Google Cloud and enable the Search Console API.")}</li>
@@ -64,7 +64,7 @@ export async function GoogleSearchCard() {
               {tr("حط فـ Vercel:", "Set in Vercel:")} <span dir="ltr" className="font-mono">GSC_CLIENT_EMAIL, GSC_PRIVATE_KEY, GSC_SITE</span>
             </li>
           </ol>
-          </SeoConnectDialog>
+          </AdminDialog>
         ) : null}
       </section>
     );

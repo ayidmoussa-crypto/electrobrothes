@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { formatMAD } from "@/lib/money";
@@ -72,7 +72,7 @@ export function TrendChart({ data, metric, label, total }: { data: TrendPoint[];
         </p>
         {/* The slot under the pointer, read beside the total so it never hides the line. */}
         <p aria-live="polite" className="flex items-center gap-2 rounded-full border border-warm-200 bg-white px-3 py-1 text-sm">
-          <span className="rounded-md bg-yellow-500 px-1.5 font-bold text-ink" dir="ltr">
+          <span className="rounded-md bg-warm-100 px-1.5 font-bold text-ink" dir="ltr">
             {a.label}
           </span>
           <b className={a[metric] < 0 ? "text-danger" : "text-ink"}>{mad(a[metric])}</b>
@@ -83,8 +83,8 @@ export function TrendChart({ data, metric, label, total }: { data: TrendPoint[];
         <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={label} onPointerLeave={() => setActive(n - 1)}>
           <defs>
             <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" style={{ stopColor: "var(--color-yellow-500)", stopOpacity: 0.16 }} />
-              <stop offset="100%" style={{ stopColor: "var(--color-yellow-500)", stopOpacity: 0 }} />
+              <stop offset="0%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0.06 }} />
+              <stop offset="100%" style={{ stopColor: "var(--color-ink)", stopOpacity: 0 }} />
             </linearGradient>
           </defs>
 
@@ -106,8 +106,8 @@ export function TrendChart({ data, metric, label, total }: { data: TrendPoint[];
 
           <line x1={x(active)} x2={x(active)} y1={PAD.top} y2={H - PAD.bottom} className="stroke-warm-400" strokeDasharray="3 4" />
           <path d={area} fill={`url(#${gradient})`} />
-          <path d={line} fill="none" className="stroke-yellow-700" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-          <circle cx={pts[active][0]} cy={pts[active][1]} r={5} className="fill-yellow-500 stroke-ink" strokeWidth={2.5} />
+          <path d={line} fill="none" className="stroke-ink" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx={pts[active][0]} cy={pts[active][1]} r={5} className="fill-ink stroke-warm-50" strokeWidth={2} />
 
           {/* One invisible column per slot catches the pointer. */}
           {data.map((_, i) => (
