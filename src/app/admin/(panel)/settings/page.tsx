@@ -11,15 +11,17 @@ import { budgetMonth } from "@/lib/assistant/rules";
 import { SUPPORT_ACTOR } from "@/lib/support/rules";
 import { db } from "@/lib/db";
 import { adminTitle } from "@/lib/admin-title";
+import { MessageTemplates } from "@/components/admin/MessageTemplates";
 
 export const generateMetadata = () => adminTitle("إعدادات المتجر", "Shop settings");
 
 export default async function SettingsPage() {
   const [, { tr, lang }] = await Promise.all([requireAdmin(), adminTr()]);
-  const [s, usage, support] = await Promise.all([
+  const [s, usage, support, templates] = await Promise.all([
     db.settings.findUnique({ where: { id: 1 } }),
     usageSummary(),
     db.assistantUsage.aggregate({ where: { month: budgetMonth(), actor: SUPPORT_ACTOR }, _sum: { costMicros: true } }),
+    db.messageTemplate.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, kind: true, body: true, isActive: true } }),
   ]);
   const supportSpent = support._sum.costMicros ?? 0;
 
@@ -79,6 +81,10 @@ export default async function SettingsPage() {
             </L>
           </div>
           <p className="text-xs text-warm-600">{tr("ملي الزبون يأكد بلي تحل المشكل، كياخد كود خاص بيه (MERCI-...) كيخدم مرة وحدة. كود واحد لكل طلبية. كيبانو فصفحة الكوبونات.", "When a customer confirms the problem is fixed, they get a personal one-use code (MERCI-...). One code per order. They appear on the coupons page.")}</p>
+          <L label={tr("تخفيض العرض فواتساب من بعد طلب التقييم (%)", "WhatsApp offer discount after the review request (%)")}>
+            <input name="offerDiscountPercent" type="number" min={1} max={50} dir="ltr" defaultValue={s?.offerDiscountPercent ?? 10} required className={inputClass} />
+          </L>
+          <p className="text-xs text-warm-600">{tr("كل عرض كياخد كود خاص بيه (EB-...) كيخدم مرة وحدة و7 أيام.", "Each offer gets its own code (EB-...), one use, valid 7 days.")}</p>
           <label className="flex cursor-pointer items-start gap-2 text-sm font-semibold text-ink">
             <input name="seoAutoApply" type="checkbox" defaultChecked={s?.seoAutoApply ?? true} className="mt-1 size-4" />
             <span>
@@ -88,6 +94,8 @@ export default async function SettingsPage() {
           </label>
         </ActionForm>
       </Panel>
+
+      <MessageTemplates templates={templates} tr={tr} />
 
       <section id="tracking" className="admin-card mt-6 max-w-2xl scroll-mt-28 p-4 md:p-5">
         <h2 className="text-base">{tr("روابط التتبع", "Tracking links")}</h2>

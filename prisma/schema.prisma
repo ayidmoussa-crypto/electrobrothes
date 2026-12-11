@@ -391,6 +391,21 @@ model Settings {
   heroHeadlineEn        String?
   // Offer pages: from this price (MAD) the AI picks the "editorial" template (lib/landing.ts chooseTemplate).
   landingEditorialFrom  Int      @default(1500)
+  // The personal discount in the WhatsApp offer sent after a review request (%). The code lasts 7 days, one use.
+  offerDiscountPercent  Int      @default(10)
+}
+
+// A WhatsApp message the admin sends by hand from an order (CONFIRM, REVIEW, OFFER, CANCEL). Each click picks one
+// active template of its kind at random, never the one sent last (lastUsedAt), so customers do not all get the same text.
+model MessageTemplate {
+  id         String    @id @default(cuid())
+  kind       String
+  body       String
+  isActive   Boolean   @default(true)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([kind, isActive])
 }
 
 enum CouponType {
@@ -496,8 +511,18 @@ model Order {
   returnedAt        DateTime?
   // The owner opened WhatsApp with the confirmation message: a NEW order then waits for the reply.
   confirmSentAt     DateTime?
-  // Someone opened WhatsApp with the review request for this delivered order (sent by hand). First send only.
+  // Someone opened WhatsApp with the review request for this delivered order (sent by hand). Latest send.
   reviewAskedAt     DateTime?
+  // After the review request: a personal offer on a complementary product (lib/order-messages.ts). The suggested
+  // product (plain id: it may be deleted) and its one-use coupon code are kept, so a resend repeats the same offer.
+  offerSentAt       DateTime?
+  offerProductId    String?
+  offerCouponCode   String?
+  // A cancelled order: when the "why did you cancel?" message went out, and the reason the owner noted by hand.
+  cancelMsgSentAt   DateTime?
+  // PRICE, DELAY, CHANGED_MIND, ELSEWHERE or OTHER (lib/order-messages.ts CANCEL_REASONS); free text beside it.
+  cancelReason      String?
+  cancelReasonNote  String?
   // Who took the order out of NEW (confirmed or cancelled it), when, and to what: an agent's figures.
   handledById       String?
   handledBy         AdminUser?       @relation(fields: [handledById], references: [id], onDelete: SetNull)
@@ -546,6 +571,7 @@ model Order {
   @@index([handledById, handledAt])
   @@index([offerId])
   @@index([landingTemplate])
+  @@index([status, cancelMsgSentAt])
 }
 
 // A delivery company the shop works with (Settings → Delivery companies). It pushes parcel updates to its own

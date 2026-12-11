@@ -9,8 +9,9 @@ import { EditOrderInfo } from "@/components/admin/EditOrderInfo";
 import { EditOrderItems } from "@/components/admin/EditOrderItems";
 import { colorLabel, effectiveCost } from "@/lib/stock";
 import { OrderProfit } from "@/components/admin/OrderProfit";
-import { PaymentMenu, StatusMenu, WhatsAppConfirm } from "@/components/admin/OrderRowMenus";
-import { orderWhatsappHref } from "@/lib/order-whatsapp-href";
+import { PaymentMenu, StatusMenu, WhatsAppAction } from "@/components/admin/OrderRowMenus";
+import { saveCancelReason } from "@/app/actions/admin-order-messages";
+import { CANCEL_REASON_LABEL, CANCEL_REASONS, MESSAGE_KINDS, sentAtOf, type MessageKind } from "@/lib/order-messages";
 import { StatusButtons, type StatusOption } from "@/components/admin/StatusButtons";
 import { inputClass, L, PageHeader, Panel, riskLabel, statusLabel } from "@/components/admin/ui";
 import { adminTr } from "@/lib/admin-lang";
@@ -40,6 +41,13 @@ import { adminTitle } from "@/lib/admin-title";
 
 export const generateMetadata = () => adminTitle("الطلب", "Order");
 
+const MESSAGE_NAME: Record<MessageKind, [string, string]> = {
+  CONFIRM: ["التأكيد", "Confirmation"],
+  REVIEW: ["طلب التقييم", "Review request"],
+  OFFER: ["العرض", "Offer"],
+  CANCEL: ["سؤال الإلغاء", "Ask why"],
+};
+
 const VARIANT: Record<OrderStatus, StatusOption["variant"]> = {
   NEW: "outline",
   CONFIRMED: "primary",
@@ -62,13 +70,16 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
     include: { items: true, logs: { orderBy: { createdAt: "asc" } }, events: { orderBy: { occurredAt: "desc" } }, city: { select: { shippingFee: true } } },
   });
   if (!order) notFound();
-  const [blacklisted, otherOrders, reviewed, query, carriers, cityRows] = await Promise.all([
+  const sent = sentAtOf(order);
+  const [blacklisted, otherOrders, reviewed, query, carriers, cityRows, offerProduct, offerCoupon] = await Promise.all([
     db.blacklist.findUnique({ where: { phone: order.phone } }),
     db.order.count({ where: { phone: order.phone, id: { not: order.id } } }),
     db.review.count({ where: { orderItem: { orderId: order.id } } }),
     searchParams,
     db.carrier.findMany({ where: { isActive: true }, orderBy: [{ isDefault: "desc" }, { name: "asc" }], select: { id: true, name: true, trackingUrl: true, lastEventAt: true, isDefault: true } }),
     db.city.findMany({ where: { OR: [{ isActive: true }, { id: order.cityId }] }, orderBy: [{ sortOrder: "asc" }, { nameAr: "asc" }], select: { id: true, nameAr: true, nameEn: true } }),
+    order.offerProductId ? db.product.findUnique({ where: { id: order.offerProductId }, select: { nameAr: true, nameEn: true } }) : null,
+    order.offerCouponCode ? db.coupon.findUnique({ where: { code: order.offerCouponCode }, select: { value: true, usedCount: true, maxUses: true, expiresAt: true } }) : null,
   ]);
   const open = order.status === "NEW" || order.status === "CONFIRMED";
   const editable = open && !order.trackingNumber;
@@ -169,7 +180,7 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
                 <Phone className="size-4" aria-hidden="true" />
                 {tr("اتصال", "Call")}
               </a>
-              <WhatsAppConfirm orderId={order.id} status={order.status} href={orderWhatsappHref(order)} />
+              <WhatsAppAction agent={agent} orderId={order.id} status={order.status} sent={sent} />
             {editable ? (
               <EditOrderInfo
                 key={order.updatedAt.getTime()}
@@ -385,13 +396,63 @@ export default async function OrderDetail({ params, searchParams }: PageProps<"/
                 <p className="mt-1 text-sm text-warm-600">{tr(`تصيفطات الرسالة ${dateFmt.format(order.reviewAskedAt)}.`, `Request sent ${dateFmt.format(order.reviewAskedAt)}.`)}</p>
               ) : null}
               <div className="mt-2">
-                <WhatsAppConfirm orderId={order.id} status={order.status} href={orderWhatsappHref(order)} />
+                <WhatsAppAction kind="REVIEW" orderId={order.id} status={order.status} sent={sent} />
               </div>
               <a href={reviewLink(order.id)} target="_blank" rel="noopener noreferrer" className="mt-2 block text-xs text-warm-600 underline underline-offset-2">
                 {tr("الرابط الخاص بهذا الطلب", "This order's own link")}
               </a>
             </Panel>
           ) : null}
+
+          {order.status === "CANCELLED" ? (
+            <Panel title={tr("سبب الإلغاء", "Why it was cancelled")}>
+              <div className="mb-3">
+                <WhatsAppAction kind="CANCEL" orderId={order.id} status={order.status} sent={sent} />
+              </div>
+              <ActionForm action={saveCancelReason} submitLabel={tr("حفظ السبب", "Save reason")} variant="dark">
+                <input type="hidden" name="orderId" value={order.id} />
+                <L label={tr("السبب", "Reason")}>
+                  <Select name="reason" defaultValue={order.cancelReason ?? ""} className={inputClass}>
+                    <option value="">{tr("— ما عرفناهش —", "— Not known —")}</option>
+                    {CANCEL_REASONS.map((r) => (
+                      <option key={r} value={r}>
+                        {tr(...CANCEL_REASON_LABEL[r])}
+                      </option>
+                    ))}
+                  </Select>
+                </L>
+                <L label={tr("تفاصيل (اختياري)", "Details (optional)")}>
+                  <textarea name="note" rows={2} maxLength={300} defaultValue={order.cancelReasonNote ?? ""} className={`${inputClass} py-2`} />
+                </L>
+              </ActionForm>
+            </Panel>
+          ) : null}
+
+          <Panel title={tr("رسائل واتساب", "WhatsApp messages")}>
+            <dl className="flex flex-col gap-1.5 text-sm">
+              {MESSAGE_KINDS.map((k) => (
+                <div key={k} className="flex justify-between gap-3">
+                  <dt className="text-warm-600">{tr(...MESSAGE_NAME[k])}</dt>
+                  <dd className={sent[k] ? "font-semibold text-ink" : "text-warm-500"}>{sent[k] ? `✓ ${dateFmt.format(new Date(sent[k]))}` : "—"}</dd>
+                </div>
+              ))}
+            </dl>
+            {order.offerCouponCode ? (
+              <p className="mt-3 rounded-lg bg-warm-100 p-3 text-sm text-warm-800">
+                {tr("العرض:", "Offer:")} <b className="text-ink">{offerProduct ? (lang === "en" ? offerProduct.nameEn : offerProduct.nameAr) : tr("منتج تحيد", "a removed product")}</b>
+                {" · "}
+                <span dir="ltr" className="font-mono font-bold text-ink">
+                  {order.offerCouponCode}
+                </span>
+                {offerCoupon ? (
+                  <span className="block text-xs text-warm-600">
+                    {offerCoupon.value}% · {offerCoupon.usedCount >= (offerCoupon.maxUses ?? Infinity) ? tr("تستعمل", "used") : tr("مازال ما تستعملش", "not used yet")}
+                    {offerCoupon.expiresAt ? ` · ${tr("حتى", "until")} ${dateFmt.format(offerCoupon.expiresAt)}` : ""}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
+          </Panel>
 
           {order.status === "DELIVERED" && !agent ? (
             <Panel title={tr("الدعم التقني", "Technical support")}>

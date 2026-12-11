@@ -1,12 +1,12 @@
 "use client";
 
-import { MessageCircle, Star } from "lucide-react";
-import { useActionState, useTransition } from "react";
-import { markConfirmSent, markReviewAsked, setOrderStatus, setPrepaid, type ActionState } from "@/app/actions/admin-orders";
-import { whatsappKind } from "@/lib/reviews/ask";
+import { Check, CircleHelp, Gift, LoaderCircle, MessageCircle, Star } from "lucide-react";
+import { useActionState, useState, useTransition } from "react";
+import { setOrderStatus, setPrepaid, type ActionState } from "@/app/actions/admin-orders";
+import { sendOrderMessage } from "@/app/actions/admin-order-messages";
+import { messageSlot, shortDate, type MessageKind, type SentAt } from "@/lib/order-messages";
 import { allowedNext, canSetPrepaid, deliveredByHand, holdsStock, ORDER_STATUSES, paymentState, undoesDelivery, type OrderStatus } from "@/lib/order-rules";
 import { useConfirm } from "./ConfirmDialog";
-import { WhatsAppAppLink } from "./WhatsAppAppLink";
 import { PillMenu, type PillOption } from "./PillMenu";
 import { statusLabel } from "./ui";
 import { useAdminTr } from "./AdminLang";
@@ -197,49 +197,94 @@ export function PaymentMenu({ orderId, status, prepaid, collected, number }: { o
   );
 }
 
+const MESSAGE_UI: Record<MessageKind, { icon: typeof Star; button: [string, string]; short: [string, string]; sent: [string, string] }> = {
+  CONFIRM: { icon: MessageCircle, button: ["تأكيد عبر واتساب", "Confirm on WhatsApp"], short: ["واتساب", "WhatsApp"], sent: ["تأكيد تصيفط", "Confirmation sent"] },
+  REVIEW: { icon: Star, button: ["طلب التقييم فواتساب", "Ask for a review"], short: ["التقييم", "Review"], sent: ["تقييم تصيفط", "Review sent"] },
+  OFFER: { icon: Gift, button: ["صيفط العرض فواتساب", "Send the offer"], short: ["العرض", "Offer"], sent: ["عرض تصيفط", "Offer sent"] },
+  CANCEL: { icon: CircleHelp, button: ["سول على سبب الإلغاء", "Ask why"], short: ["علاش؟", "Why?"], sent: ["سؤال الإلغاء تصيفط", "Ask-why sent"] },
+};
+
 /**
- * Opens WhatsApp with the message ready to send (sending stays by hand), chosen by the order's status (`href` is
- * built to match, lib/order-whatsapp-href.ts). New, confirmed and the rest: the confirmation; a new order then shows
- * "waiting for the reply". Delivered: the review request, with a star, and the order leaves the to-ask list.
+ * The order's one WhatsApp action, which follows its status (lib/order-messages.ts messageSlot): confirm, then once
+ * delivered the review request, then the offer; a cancelled order asks why. A click builds the message on the server
+ * (a template at random), records the send and opens the WhatsApp app; sending itself stays by hand. Already sent:
+ * a grey badge with the date, and sending again asks first. `kind` pins one message (the order page's review panel).
  */
-export function WhatsAppConfirm({
+export function WhatsAppAction({
   orderId,
-  href,
   status,
+  sent,
+  kind,
+  agent = false,
   compact = false,
   panel = false,
 }: {
   orderId: string;
-  href: string;
   status: OrderStatus;
+  sent: SentAt;
+  kind?: MessageKind;
+  agent?: boolean;
   compact?: boolean;
   /** The big button revealed by swiping a phone card aside. */
   panel?: boolean;
 }) {
-  const [, start] = useTransition();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [confirm, dialog] = useConfirm();
   const { tr } = useAdminTr();
-  const review = whatsappKind(status) === "review";
-  const label = review ? tr("رسالة طلب التقييم فواتساب", "Review request on WhatsApp") : tr("رسالة التأكيد فواتساب", "Confirmation message on WhatsApp");
-  const Icon = review ? Star : MessageCircle;
+  let slot = kind ? { kind, sentAt: sent[kind] } : messageSlot(status, sent);
+  // Offers are the owner's: an agent sees that the review request went out, and nothing to click.
+  const readOnly = agent && slot.kind === "OFFER";
+  if (readOnly) slot = { kind: "REVIEW", sentAt: sent.REVIEW };
+  const ui = MESSAGE_UI[slot.kind];
+  const date = slot.sentAt ? shortDate(new Date(slot.sentAt)) : null;
+  const label = date ? `${tr(...ui.sent)} ✓ ${date}` : tr(...ui.button);
+
+  const send = async () => {
+    if (readOnly) return;
+    setError(null);
+    if (date) {
+      const ok = await confirm({
+        title: tr("تصيفطات من قبل", "Already sent"),
+        detail: tr(`هاد الرسالة تصيفطات ${date}. نعاود نصيفطها؟`, `This message went out on ${date}. Send it again?`),
+        yes: tr("نعم، عاود صيفط", "Yes, send again"),
+      });
+      if (!ok) return;
+    }
+    start(async () => {
+      const res = await sendOrderMessage(orderId, slot.kind);
+      if (res.ok) window.location.href = res.link;
+      else setError(res.message);
+    });
+  };
+
+  const Icon = date ? Check : ui.icon;
+  const tone = date ? "bg-warm-200 text-warm-800 hover:bg-warm-300" : "bg-whatsapp text-ink hover:opacity-90";
   return (
-    <WhatsAppAppLink
-      href={href}
-      onOpen={() => {
-        if (status === "NEW") start(() => markConfirmSent(orderId));
-        if (review) start(() => markReviewAsked(orderId));
-      }}
-      aria-label={compact ? label : undefined}
-      title={compact ? label : undefined}
-      className={
-        panel
-          ? "flex w-28 shrink-0 snap-end flex-col items-center justify-center gap-1.5 rounded-[1.75rem] bg-whatsapp font-bold text-ink"
-          : compact
-          ? "grid size-8 shrink-0 place-items-center rounded-full bg-whatsapp text-ink transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-yellow-300"
-          : "inline-flex min-h-11 items-center gap-2 rounded-lg bg-whatsapp px-4 font-semibold text-ink hover:opacity-90"
-      }
-    >
-      <Icon className={panel ? "size-6" : "size-4"} aria-hidden="true" />
-      {panel ? (review ? tr("التقييم", "Review") : tr("واتساب", "WhatsApp")) : compact ? null : review ? tr("طلب التقييم فواتساب", "Ask for a review on WhatsApp") : tr("تأكيد عبر واتساب", "Confirm on WhatsApp")}
-    </WhatsAppAppLink>
+    <div className={panel ? "flex shrink-0 snap-end" : "relative"}>
+      <button
+        type="button"
+        onClick={send}
+        disabled={pending || readOnly}
+        aria-label={compact || panel ? label : undefined}
+        title={label}
+        className={`${tone} disabled:cursor-default ${pending ? "opacity-60" : ""} ${
+          panel
+            ? "flex w-28 flex-col items-center justify-center gap-1.5 rounded-[1.75rem] px-2 text-center text-sm font-bold"
+            : compact
+              ? `inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-yellow-300 ${date ? "px-2" : "w-8"}`
+              : "inline-flex min-h-11 items-center gap-2 rounded-lg px-4 font-semibold"
+        }`}
+      >
+        {pending ? <LoaderCircle className={`${panel ? "size-6" : "size-4"} animate-spin`} aria-hidden="true" /> : <Icon className={panel ? "size-6" : "size-4"} aria-hidden="true" />}
+        {panel ? (date ? <span className="text-xs">{tr(...ui.sent)} {date}</span> : tr(...ui.short)) : compact ? (date ? <span dir="ltr">{date}</span> : null) : label}
+      </button>
+      {error ? (
+        <p role="alert" className={`${compact ? "absolute end-0 top-full z-10 w-48 rounded-lg bg-white p-2 shadow-lg" : "mt-1 max-w-64"} text-xs font-semibold text-danger`}>
+          {error}
+        </p>
+      ) : null}
+      {dialog}
+    </div>
   );
 }

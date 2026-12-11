@@ -3,9 +3,6 @@
 /** After this many days from delivery a review request is no longer worth sending: the order leaves the to-do list. */
 export const REVIEW_ASK_DAYS = 30;
 
-/** The green WhatsApp button of an order: the review request once it is delivered, the confirmation otherwise. */
-export const whatsappKind = (status: string): "confirm" | "review" => (status === "DELIVERED" ? "review" : "confirm");
-
 /** The oldest delivery still worth a review request, for the database filter. */
 export const reviewAskSince = (now: Date) => new Date(now.getTime() - REVIEW_ASK_DAYS * 86_400_000);
 

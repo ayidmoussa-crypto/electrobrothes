@@ -10,6 +10,7 @@ import { buttonClass } from "@/components/ui/button";
 import { track } from "@/lib/analytics";
 import { Field, Input, Textarea } from "@/components/ui/Field";
 import { CityPicker } from "./CityPicker";
+import { forgetCoupon, storedCoupon } from "./CouponFromLink";
 import { TotalsList } from "./TotalsList";
 import type { Locale } from "@/i18n/routing";
 import { submitKeepingValues } from "@/lib/forms";
@@ -116,8 +117,21 @@ export function OrderForm({
     } else {
       setCoupon(null);
       setCouponMsg(t(`couponErrors.${res.error ?? "not_found"}` as "couponErrors.not_found"));
+      if (code.trim().toUpperCase() === storedCoupon()) forgetCoupon();
     }
   }
+
+  // A personal offer's code, brought by its link (CouponFromLink): filled in and applied once, on arrival.
+  const linkCouponTried = useRef(false);
+  useEffect(() => {
+    const code = storedCoupon();
+    if (linkCouponTried.current || !code || !couponRef.current || couponRef.current.value) return;
+    linkCouponTried.current = true;
+    couponRef.current.value = code;
+    void applyCoupon();
+    // Once, when the form opens: applyCoupon reads the totals of that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const v = state.values ?? {};
 

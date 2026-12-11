@@ -175,37 +175,7 @@ export async function setPrepaid(_prev: ActionState, formData: FormData): Promis
   return { ok: true, message: paid ? tr("تسجل بلي مدفوع مسبقاً.", "Marked as prepaid.") : tr("رجع للدفع عند الاستلام.", "Back to cash on delivery.") };
 }
 
-/**
- * The owner opened WhatsApp with the confirmation message (sent by hand). A new order now shows
- * "waiting for the reply" until it is confirmed or cancelled. Only the first send is logged.
- */
-export async function markConfirmSent(orderId: string): Promise<void> {
-  const admin = await requireStaff();
-  const id = z.string().min(1).max(40).safeParse(orderId);
-  if (!id.success) return;
-  const updated = await db.order.updateMany({ where: { id: id.data, status: "NEW", confirmSentAt: null }, data: { confirmSentAt: new Date() } });
-  if (updated.count) {
-    await db.orderStatusLog.create({ data: { orderId: id.data, fromStatus: "NEW", toStatus: "NEW", actor: admin.email, note: "تصيفطات رسالة التأكيد فواتساب: فانتظار الرد" } });
-  }
-  revalidatePath("/admin/orders");
-  revalidatePath(`/admin/orders/${id.data}`);
-}
-
-/**
- * Someone opened WhatsApp with the review request of a delivered order (sent by hand). The order leaves the
- * "waiting for a review request" list. Only the first send is logged.
- */
-export async function markReviewAsked(orderId: string): Promise<void> {
-  const admin = await requireStaff();
-  const id = z.string().min(1).max(40).safeParse(orderId);
-  if (!id.success) return;
-  const updated = await db.order.updateMany({ where: { id: id.data, status: "DELIVERED", reviewAskedAt: null }, data: { reviewAskedAt: new Date() } });
-  if (updated.count) {
-    await db.orderStatusLog.create({ data: { orderId: id.data, fromStatus: "DELIVERED", toStatus: "DELIVERED", actor: admin.email, note: "تصيفطات رسالة طلب التقييم فواتساب" } });
-  }
-  revalidatePath("/admin/orders");
-  revalidatePath(`/admin/orders/${id.data}`);
-}
+// WhatsApp messages (confirm, review, offer, ask why) are sent from app/actions/admin-order-messages.ts.
 
 // ───────── An order typed in from WhatsApp, a call or social media ─────────
 

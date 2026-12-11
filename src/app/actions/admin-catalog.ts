@@ -160,6 +160,7 @@ const settingsInput = z.object({
   replacementPolicyAr: z.string().trim().min(1).max(500),
   replacementPolicyEn: z.string().trim().min(1).max(500),
   landingEditorialFrom: z.coerce.number().int().min(0).max(1_000_000),
+  offerDiscountPercent: z.coerce.number().int().min(1).max(50),
 });
 
 export async function saveSettings(_: State, fd: FormData) {

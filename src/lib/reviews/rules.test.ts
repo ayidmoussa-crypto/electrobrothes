@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { costMicros, SONNET } from "@/lib/assistant/rules";
-import { externalRatingInput, formatCount, formatRating, isNegativeReview, isStaleRating, normalizeUrl, publicAuthorName, readReviewToken, reviewInput, reviewToken, reviewWhatsappMessage, urlsInText } from "./rules";
-import { awaitsReviewAsk, REVIEW_ASK_DAYS, whatsappKind } from "./ask";
+import { externalRatingInput, formatCount, formatRating, isNegativeReview, isStaleRating, normalizeUrl, publicAuthorName, readReviewToken, reviewInput, reviewToken, urlsInText } from "./rules";
+import { awaitsReviewAsk, REVIEW_ASK_DAYS } from "./ask";
 
 const SECRET = "a-test-secret-of-at-least-32-characters";
 
@@ -33,22 +33,6 @@ test("review input limits", () => {
 
 test("only the first name is public", () => {
   assert.equal(publicAuthorName("  أيوب ادموسى "), "أيوب");
-});
-
-test("the WhatsApp message has the link, the product and no full name", () => {
-  const m = reviewWhatsappMessage("أيوب ادموسى", ["سماعات QCY T13 Pro"], "https://shop/review/x");
-  assert.ok(m.includes("https://shop/review/x") && m.includes("سماعات QCY T13 Pro") && m.includes("أيوب") && !m.includes("ادموسى"));
-  assert.equal(m.trim().split("\n").at(-1), "https://shop/review/x");
-});
-
-test("the review message names the first product of several, or the order when none", () => {
-  assert.ok(reviewWhatsappMessage("Sara", ["شاحن", "كابل"], "L").includes("شاحن وباقي المنتجات"));
-  assert.ok(reviewWhatsappMessage("Sara", [" "], "L").includes("عجباتك طلبك"));
-});
-
-test("the green button asks for a review only on delivered orders", () => {
-  assert.equal(whatsappKind("DELIVERED"), "review");
-  for (const s of ["NEW", "CONFIRMED", "SHIPPING", "RETURNING", "RETURNED", "CANCELLED"]) assert.equal(whatsappKind(s), "confirm");
 });
 
 test("a delivered order awaits its review request until asked, reviewed or 30 days old", () => {

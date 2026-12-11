@@ -7,7 +7,7 @@ import { formatMAD } from "@/lib/money";
 import { useAdminTr } from "./AdminLang";
 import { DeleteOrders } from "./DeleteOrders";
 import type { BoardOrder } from "./OrderBoard";
-import { StatusMenu, WhatsAppConfirm } from "./OrderRowMenus";
+import { StatusMenu, WhatsAppAction } from "./OrderRowMenus";
 
 /**
  * The orders on a phone: a heading per day, then one card per order with what to pack and who to call, the status
@@ -71,8 +71,8 @@ export function OrderCards({ days, agent }: { days: { key: string; label: string
                         <a href={`tel:${o.phone}`} aria-label={tr(`عيّط على ${o.customerName}`, `Call ${o.customerName}`)} className="grid size-10 shrink-0 place-items-center rounded-full bg-warm-100 text-ink transition-colors hover:bg-warm-200">
                           <Phone className="size-4.5" aria-hidden="true" />
                         </a>
-                        <span className="[&>a]:size-10!">
-                          <WhatsAppConfirm compact orderId={o.id} status={o.status} href={o.waHref} />
+                        <span className="[&_button]:h-10! [&_button]:min-w-10!">
+                          <WhatsAppAction compact agent={agent} orderId={o.id} status={o.status} sent={o.sent} />
                         </span>
                         {!agent && o.canDelete ? (
                           <span className="[&>button]:size-10! [&>button]:bg-danger-soft [&>button]:text-danger">
@@ -82,7 +82,7 @@ export function OrderCards({ days, agent }: { days: { key: string; label: string
                       </div>
                     </article>
 
-                    <WhatsAppConfirm panel orderId={o.id} status={o.status} href={o.waHref} />
+                    <WhatsAppAction panel agent={agent} orderId={o.id} status={o.status} sent={o.sent} />
                   </div>
                 </li>
               ))}

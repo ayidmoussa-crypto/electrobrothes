@@ -8,6 +8,7 @@ import { VisitTracker } from "@/components/analytics/VisitTracker";
 import { Toaster } from "@/components/ui/Toaster";
 import { Footer } from "@/components/store/Footer";
 import { WhatsAppButton } from "@/components/store/WhatsAppButton";
+import { CouponFromLink } from "@/components/store/CouponFromLink";
 import { Header } from "@/components/store/Header";
 import { dirOf, routing } from "@/i18n/routing";
 import { SITE_NAME, siteUrl } from "@/lib/seo";
@@ -75,6 +76,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
           <WhatsAppButton locale={locale} />
           <Pixels />
           <VisitTracker />
+          <CouponFromLink />
           <Toaster closeLabel={states("closeToast")} failed={states("requestFailed")} />
         </NextIntlClientProvider>
       </body>

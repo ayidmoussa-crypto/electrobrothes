@@ -8,7 +8,16 @@ import { moroccanDate } from "./time";
  * `view: "board"` shows the orders as columns by status (desktop) instead of the table. `reviewAsk`: delivered orders
  * still waiting for their review request (lib/reviews/ask.ts), oldest delivery first.
  */
-export type OrderFilters = { status?: OrderStatus; q?: string; city?: string; risky?: boolean; reviewAsk?: boolean; from?: string; to?: string; page: number; view?: "board" };
+export type OrderFilters = { status?: OrderStatus; q?: string; city?: string; risky?: boolean; reviewAsk?: boolean; msg?: MessageFilter; from?: string; to?: string; page: number; view?: "board" };
+
+/** WhatsApp messages: review request sent, offer sent, cancelled with no "why?" message yet. */
+const MESSAGE_FILTERS = ["review_sent", "offer_sent", "cancel_nomsg"] as const;
+export type MessageFilter = (typeof MESSAGE_FILTERS)[number];
+const MESSAGE_WHERE: Record<MessageFilter, Prisma.OrderWhereInput> = {
+  review_sent: { reviewAskedAt: { not: null } },
+  offer_sent: { offerSentAt: { not: null } },
+  cancel_nomsg: { status: "CANCELLED", cancelMsgSentAt: null },
+};
 
 type Raw = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
@@ -23,6 +32,7 @@ export function parseOrderFilters(raw: Raw): OrderFilters {
     city: one(raw.city)?.slice(0, 40),
     risky: raw.risky === "1",
     reviewAsk: raw.review === "ask",
+    msg: MESSAGE_FILTERS.find((m) => m === one(raw.msg)),
     from: isoDate(one(raw.from)),
     to: isoDate(one(raw.to)),
     page: Math.max(1, Number(one(raw.page)) || 1),
@@ -46,6 +56,8 @@ export function orderWhere(f: OrderFilters, now = new Date()): Prisma.OrderWhere
     ...(f.city ? { cityId: f.city } : {}),
     ...(f.risky ? { riskScore: { gte: 30 } } : {}),
     ...(f.reviewAsk ? awaitingReviewAskWhere(now) : {}),
+    // After the status: "cancelled, no message" narrows to cancelled orders whatever status was picked.
+    ...(f.msg ? MESSAGE_WHERE[f.msg] : {}),
     ...(f.from || f.to
       ? {
           createdAt: {
@@ -84,6 +96,7 @@ export function filterQuery(f: Partial<OrderFilters>) {
   if (f.city) s.set("city", f.city);
   if (f.risky) s.set("risky", "1");
   if (f.reviewAsk) s.set("review", "ask");
+  if (f.msg) s.set("msg", f.msg);
   if (f.from) s.set("from", f.from);
   if (f.to) s.set("to", f.to);
   if (f.page && f.page > 1) s.set("page", String(f.page));

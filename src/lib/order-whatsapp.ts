@@ -1,11 +1,6 @@
-// The WhatsApp message the owner sends by hand to confirm a new order. Pure: shared by the orders
-// list and the order page, so both open WhatsApp with the same text.
+// WhatsApp links: the shop's buttons for shoppers, and the admin's, which open the WhatsApp app. The admin's order
+// messages themselves come from templates (lib/order-messages.ts).
 import { whatsappDigits } from "./phone";
-
-export function confirmationText(o: { customerName: string; number: string; total: number; address: string; cityName: string; prepaid: boolean }) {
-  const amount = o.prepaid ? "المدفوع مسبقاً" : `بمبلغ ${o.total} درهم عند الاستلام`;
-  return `السلام عليكم ${o.customerName}، معك ElectroBrothers بخصوص طلبك ${o.number} ${amount}. هل تؤكد الطلب والعنوان: ${o.address}، ${o.cityName}؟`;
-}
 
 /** What a shopper sends the shop from a "واتساب" order button (home hero, landing pages). Price in whole dirhams. */
 export const orderRequestText = (productName: string, price: number) => `السلام عليكم، بغيت نطلب: ${productName} - ${price} درهم`;
@@ -15,7 +10,7 @@ export const whatsappLink = (phone: string, text: string) => `https://wa.me/${ph
 
 /**
  * For the admin's buttons: opens the WhatsApp app directly (desktop or phone), skipping WhatsApp's "Open app" page,
- * which also turned emojis into "�". The phone in international digits (0619037539 -> 212619037539), the text
+ * which also broke emojis. The phone in international digits (0619037539 -> 212619037539), the text
  * encoded once with encodeURIComponent and nothing else.
  */
 export function whatsappAppLink(phone: string, text?: string) {

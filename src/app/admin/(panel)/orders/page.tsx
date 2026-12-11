@@ -5,9 +5,9 @@ import { Columns3, Download, Plus, Rows3, Search, ShieldAlert, X } from "lucide-
 import Image from "next/image";
 import Link from "next/link";
 import { CarrierLogo } from "@/components/admin/CarrierLogo";
-import { PaymentMenu, StatusMenu, WhatsAppConfirm } from "@/components/admin/OrderRowMenus";
+import { PaymentMenu, StatusMenu, WhatsAppAction } from "@/components/admin/OrderRowMenus";
 import { AllCheck, OrderSelectionProvider, RowCheck, SelectionBar } from "@/components/admin/OrderSelection";
-import { orderWhatsappHref } from "@/lib/order-whatsapp-href";
+import { sentAtOf } from "@/lib/order-messages";
 import { Pagination } from "@/components/admin/Pagination";
 import { RefreshStatuses } from "@/components/admin/RefreshStatuses";
 import { PageHeader, tdClass, thClass } from "@/components/admin/ui";
@@ -57,6 +57,9 @@ const orderCard = {
   codReceivedAt: true,
   prepaidAt: true,
   confirmSentAt: true,
+  reviewAskedAt: true,
+  offerSentAt: true,
+  cancelMsgSentAt: true,
   // For the owner's margin column (lib/finance.ts orderMargin).
   shippingFee: true,
   carrierFee: true,
@@ -143,7 +146,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
       waiting: o.confirmSentAt !== null,
       risky: o.riskScore >= 30 ? o.riskScore : null,
       source: o.source !== "WEBSITE" ? orderSourceLabel(o, lang) : null,
-      waHref: orderWhatsappHref(o),
+      sent: sentAtOf(o),
       carrier: c ? { name: c.name, logoUrl: c.logoUrl } : null,
       // Reviews only come after delivery, which deleteBlock refuses already; the server checks them again.
       canDelete: !deleteBlock(o.status, o.trackingNumber, 0),
@@ -268,6 +271,15 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           <input type="checkbox" name="review" value="ask" defaultChecked={f.reviewAsk} className="size-5 accent-ink" />
           {tr("كيتسناو طلب التقييم", "Awaiting a review request")}
         </label>
+        <label className="flex flex-col gap-1 text-xs text-warm-600 max-lg:hidden">
+          {tr("رسائل واتساب", "WhatsApp messages")}
+          <Select name="msg" defaultValue={f.msg ?? ""} className={input}>
+            <option value="">{tr("الكل", "All")}</option>
+            <option value="review_sent">{tr("التقييم تصيفط", "Review sent")}</option>
+            <option value="offer_sent">{tr("العرض تصيفط", "Offer sent")}</option>
+            <option value="cancel_nomsg">{tr("ملغية بلا رسالة", "Cancelled, no message")}</option>
+          </Select>
+        </label>
         <button type="submit" aria-label={tr("تصفية", "Filter")} className={buttonClass({ variant: "dark", className: "shrink-0 max-lg:size-11! max-lg:px-0!" })}>
           <Search className="size-4.5 lg:hidden" aria-hidden="true" />
           <span className="max-lg:hidden">{tr("تصفية", "Filter")}</span>
@@ -276,7 +288,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
         <Link
           href={`/admin/orders${filterQuery({ page: 1, view: f.view })}`}
           aria-label={tr("مسح", "Clear")}
-          className={buttonClass({ variant: "ghost", className: `shrink-0 max-lg:size-11! max-lg:px-0! ${f.q || f.status || f.city || f.from || f.to || f.risky || f.reviewAsk ? "" : "max-lg:hidden"}` })}
+          className={buttonClass({ variant: "ghost", className: `shrink-0 max-lg:size-11! max-lg:px-0! ${f.q || f.status || f.city || f.from || f.to || f.risky || f.reviewAsk || f.msg ? "" : "max-lg:hidden"}` })}
         >
           <X className="size-4.5 lg:hidden" aria-hidden="true" />
           <span className="max-lg:hidden">{tr("مسح", "Clear")}</span>
@@ -405,12 +417,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                 <td className={tdClass}>
                   <div className="flex items-start gap-1.5">
                     <StatusMenu orderId={o.id} number={o.number} status={o.status} waiting={o.confirmSentAt !== null} agent={agent} />
-                    <WhatsAppConfirm
-                      compact
-                      orderId={o.id}
-                      status={o.status}
-                      href={orderWhatsappHref(o)}
-                    />
+                    <WhatsAppAction compact agent={agent} orderId={o.id} status={o.status} sent={sentAtOf(o)} />
                     {/* The delivery company holding this order; an empty ring until one is picked. */}
                     {(() => {
                       const c = o.carrier ? carrierById.get(o.carrier) : undefined;

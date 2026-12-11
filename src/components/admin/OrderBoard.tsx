@@ -10,7 +10,8 @@ import { agentMayMove } from "@/lib/staff-rules";
 import { useAdminTr } from "./AdminLang";
 import { CarrierLogo } from "./CarrierLogo";
 import { DeleteOrders } from "./DeleteOrders";
-import { STATUS_STYLE, StatusMenu, useStatusMove, WhatsAppConfirm } from "./OrderRowMenus";
+import type { SentAt } from "@/lib/order-messages";
+import { STATUS_STYLE, StatusMenu, useStatusMove, WhatsAppAction } from "./OrderRowMenus";
 import { RowCheck } from "./OrderSelection";
 import { statusLabel } from "./ui";
 
@@ -33,7 +34,8 @@ export type BoardOrder = {
   waiting: boolean;
   risky: number | null;
   source: string | null;
-  waHref: string;
+  /** When each WhatsApp message went out (lib/order-messages.ts): picks the order's WhatsApp action. */
+  sent: SentAt;
   carrier: { name: string; logoUrl: string | null } | null;
   canDelete: boolean;
 };
@@ -244,7 +246,7 @@ function Card({ o, agent, dragging, drag }: { o: BoardOrder; agent: boolean; dra
         <a href={`tel:${o.phone}`} aria-label={tr(`عيّط على ${o.customerName}`, `Call ${o.customerName}`)} title={tr("عيّط", "Call")} className="grid size-7 shrink-0 place-items-center rounded-full text-warm-700 hover:bg-warm-100 hover:text-ink">
           <Phone className="size-3.5" aria-hidden="true" />
         </a>
-        <WhatsAppConfirm compact orderId={o.id} status={o.status} href={o.waHref} />
+        <WhatsAppAction compact agent={agent} orderId={o.id} status={o.status} sent={o.sent} />
         {!agent && o.canDelete ? <DeleteOrders ids={[o.id]} label={o.number} variant="icon" /> : null}
         {o.carrier ? <CarrierLogo name={o.carrier.name} logoUrl={o.carrier.logoUrl} className="size-7" /> : null}
         <span className="ms-auto truncate text-[11px] font-semibold text-warm-500">{o.when}</span>
