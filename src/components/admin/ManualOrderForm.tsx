@@ -8,6 +8,8 @@ import { formatMoroccanPhone } from "@/lib/phone";
 import { CustomerPicker } from "./CustomerPicker";
 import { OrderLinesPicker, type OrderLine, type PickVariant } from "./OrderLinesPicker";
 import { useActionState, useState } from "react";
+import { Undo2 } from "lucide-react";
+import { looksLikeDetails, parsePastedCustomer } from "@/lib/smart-paste";
 import { createOrderByHand, type ActionState } from "@/app/actions/admin-orders";
 import { buttonClass } from "@/components/ui/button";
 import { submitKeepingValues } from "@/lib/forms";
@@ -26,7 +28,8 @@ const START_HINT: Record<StartAs, [ar: string, en: string]> = {
 };
 
 export type { PickVariant };
-export type PickCity = { id: string; name: string; fee: number };
+/** names: the Arabic and Latin spellings, so a pasted city is found in either. */
+export type PickCity = { id: string; name: string; names: string[]; fee: number };
 
 export function ManualOrderForm({
   variants,
@@ -72,11 +75,79 @@ export function ManualOrderForm({
     // Only a city the shop still delivers to; otherwise the admin picks one.
     if (cities.some((x) => x.id === c.cityId)) setCityId(c.cityId);
   };
-  const checkPhone = async () => {
-    const { digits } = customerSearchTerms(phone);
+  const checkPhone = async (value = phone) => {
+    const { digits } = customerSearchTerms(value);
     if (picked || digits.length < 9) return;
-    const found = (await searchCustomers(phone).catch(() => [])).find((c) => customerSearchTerms(c.phone).digits === digits);
+    const found = (await searchCustomers(value).catch(() => [])).find((c) => customerSearchTerms(c.phone).digits === digits);
     setKnown(found ?? null);
+  };
+
+  // Customer details pasted into the name field are split into the fields (lib/smart-paste.ts). A field already filled
+  // by hand is never replaced: what does not fit goes to the notes. Undo puts everything back as it was, with the
+  // pasted text in the name field as a plain paste would have left it.
+  const [notes, setNotes] = useState("");
+  const [flash, setFlash] = useState<string[]>([]);
+  const [undo, setUndo] = useState<null | { phone: string; address: string; cityId: string; notes: string; raw: string }>(null);
+  const flashClass = (field: string) => (flash.includes(field) ? "ring-3 ring-yellow-300 bg-yellow-50! transition-shadow" : "");
+  const smartPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData.getData("text");
+    if (!looksLikeDetails(text)) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    const kept = el.value.slice(0, start) + el.value.slice(end);
+    const p = parsePastedCustomer(text, cities);
+    const extra: string[] = [];
+    const filled: string[] = [];
+    const label = (ar: string, en: string, v: string) => `${tr(ar, en)}: ${v}`;
+
+    if (p.name) {
+      if (kept.trim()) extra.push(label("الاسم", "Name", p.name));
+      else {
+        setName(p.name);
+        filled.push("name");
+      }
+    }
+    if (p.phone) {
+      if (phone.trim() && customerSearchTerms(phone).digits !== customerSearchTerms(p.phone).digits) extra.push(label("الهاتف", "Phone", p.phone));
+      else if (!phone.trim()) {
+        setPhone(p.phone);
+        setKnown(null);
+        filled.push("phone");
+        void checkPhone(p.phone);
+      }
+    }
+    if (p.cityId && (!cityId || cityId === p.cityId)) {
+      setCityId(p.cityId);
+      filled.push("city");
+    } else if (p.cityText && p.cityId !== cityId) extra.push(label("المدينة", "City", p.cityText));
+    if (p.address) {
+      if (inShop || address.trim()) extra.push(label("العنوان", "Address", p.address));
+      else {
+        setAddress(p.address);
+        filled.push("address");
+      }
+    }
+    const added = [p.notes, ...extra].filter(Boolean).join("\n");
+    if (added) {
+      setNotes((n) => (n.trim() ? `${n.trim()}\n${added}` : added).slice(0, 500));
+      filled.push("notes");
+    }
+    setUndo({ phone, address, cityId, notes, raw: el.value.slice(0, start) + text + el.value.slice(end) });
+    setFlash(filled);
+    setTimeout(() => setFlash([]), 2500);
+  };
+  const undoPaste = () => {
+    if (!undo) return;
+    setName(undo.raw.slice(0, 80));
+    setPhone(undo.phone);
+    setAddress(undo.address);
+    setCityId(undo.cityId);
+    setNotes(undo.notes);
+    setKnown(null);
+    setFlash([]);
+    setUndo(null);
   };
 
   // Prices lowered on the lines fill the discount on their own, next to what is typed there.
@@ -126,7 +197,7 @@ export function ManualOrderForm({
           <CustomerPicker picked={picked} onPick={fillFrom} onClear={() => setPicked(null)} />
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <L label={tr("الاسم", "Name")}>
-              <input name="name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+              <input name="name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} onPaste={smartPaste} className={`${inputClass} ${flashClass("name")}`} />
             </L>
             <L label={tr("الهاتف", "Phone")}>
               <input
@@ -140,10 +211,21 @@ export function ManualOrderForm({
                   setPhone(e.target.value);
                   setKnown(null);
                 }}
-                onBlur={checkPhone}
-                className={`${inputClass} text-start`}
+                onBlur={() => checkPhone()}
+                className={`${inputClass} text-start ${flashClass("phone")}`}
               />
             </L>
+            {undo ? (
+              <div role="status" className="flex items-center gap-2 rounded-xl bg-success-soft px-3 py-2 text-sm text-success sm:col-span-2">
+                <span className="flex-1 font-semibold">
+                  {tr("تفرقو البيانات ✓", "Details split ✓")} <span className="font-normal text-warm-800">{tr("شوف واش كلشي فبلاصتو.", "Check each field.")}</span>
+                </span>
+                <button type="button" onClick={undoPaste} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2 font-bold text-ink hover:bg-white/60">
+                  <Undo2 className="size-4" aria-hidden="true" />
+                  {tr("تراجع", "Undo")}
+                </button>
+              </div>
+            ) : null}
             {known ? (
               <button
                 type="button"
@@ -158,7 +240,7 @@ export function ManualOrderForm({
               </button>
             ) : null}
             <L label={tr("المدينة", "City")}>
-              <Select name="cityId" required value={cityId} onChange={(e) => setCityId(e.target.value)} className={inputClass}>
+              <Select name="cityId" required value={cityId} onChange={(e) => setCityId(e.target.value)} className={`${inputClass} ${flashClass("city")}`}>
                 <option value="">{tr("اختر المدينة", "Pick the city")}</option>
                 {cities.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -181,12 +263,12 @@ export function ManualOrderForm({
                   </Select>
                 </L>
                 <L label={tr("العنوان", "Address")} className="sm:col-span-2">
-                  <input name="address" required maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} className={inputClass} />
+                  <input name="address" required maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} className={`${inputClass} ${flashClass("address")}`} />
                 </L>
               </>
             )}
             <L label={tr("ملاحظات (اختياري)", "Notes (optional)")} className="sm:col-span-2">
-              <textarea name="notes" rows={2} maxLength={500} className={`${inputClass} py-2`} />
+              <textarea name="notes" rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} className={`${inputClass} py-2 ${flashClass("notes")}`} />
             </L>
           </div>
         </Panel>

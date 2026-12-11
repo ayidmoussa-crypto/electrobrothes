@@ -62,7 +62,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
           // Purchase prices never reach an agent's browser.
           ...(agent ? {} : { cost: effectiveCost(v.costPrice, v.product.costPrice) }),
         }))}
-        cities={cities.map((c) => ({ id: c.id, name: ar ? c.nameAr : c.nameEn, fee: c.shippingFee }))}
+        cities={cities.map((c) => ({ id: c.id, name: ar ? c.nameAr : c.nameEn, names: [c.nameAr, c.nameEn], fee: c.shippingFee }))}
         freeThreshold={settings?.freeShippingThreshold ?? 1000}
         defaults={{ name, phone: phone ? formatMoroccanPhone(phone) : "" }}
         agent={agent}
