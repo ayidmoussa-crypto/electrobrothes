@@ -9,6 +9,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "ElectroBrothers Admin", template: "%s | ElectroBrothers" },
   robots: { index: false, follow: false },
+  // Same iPhone home-screen icon and name as the shop.
+  // Listing icons here replaces the app/icon.svg file link, so the favicon is named again.
+  icons: { icon: { url: "/icon.svg", type: "image/svg+xml" }, apple: "/apple-touch-icon.png" },
+  other: { "apple-mobile-web-app-title": "ElectroBrothers" },
 };
 
 export default function AdminRootLayout({ children }: { children: ReactNode }) {

@@ -32,6 +32,11 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
     description: t("description"),
     applicationName: SITE_NAME,
     formatDetection: { telephone: false },
+    // iPhone home screen: a solid-background icon (iOS shows transparency as black) and the name under it.
+    // Listing icons here replaces the app/icon.svg file link, so the favicon is named again.
+    icons: { icon: { url: "/icon.svg", type: "image/svg+xml" }, apple: "/apple-touch-icon.png" },
+    // Only the name: appleWebApp would also make the home-screen icon open as a full-screen app.
+    other: { "apple-mobile-web-app-title": SITE_NAME },
   };
 }
 
