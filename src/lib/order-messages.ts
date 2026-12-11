@@ -107,6 +107,12 @@ export const shortDate = (d: Date) => {
   return `${String(m.getUTCDate()).padStart(2, "0")}/${String(m.getUTCMonth() + 1).padStart(2, "0")}`;
 };
 
+/** "10/12 14:30": when a message went out, Morocco time (only shown on hover in the admin). */
+export const shortDateTime = (d: Date) => {
+  const m = new Date(d.getTime() + 3_600_000);
+  return `${shortDate(d)} ${String(m.getUTCHours()).padStart(2, "0")}:${String(m.getUTCMinutes()).padStart(2, "0")}`;
+};
+
 // ───────── Cancelled orders ─────────
 
 export const CANCEL_REASONS = ["PRICE", "DELAY", "CHANGED_MIND", "ELSEWHERE", "OTHER"] as const;

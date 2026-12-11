@@ -12,6 +12,7 @@ import {
   productPhrase,
   renderTemplate,
   shortDate,
+  shortDateTime,
   unknownVars,
 } from "./order-messages";
 import { whatsappAppLink } from "./order-whatsapp";
@@ -88,6 +89,9 @@ test("the offer code is readable and lasts to the end of the 7th day in Morocco"
   const end = offerExpiry(new Date("2026-12-11T10:00:00Z"));
   assert.equal(end.toISOString(), "2026-12-18T22:59:59.000Z");
   assert.equal(shortDate(end), "18/12");
+  // Sent at 13:30 UTC on 10 December: 14:30 in Morocco.
+  assert.equal(shortDateTime(new Date("2026-12-10T13:30:00Z")), "10/12 14:30");
+  assert.equal(shortDateTime(new Date("2026-12-10T23:05:00Z")), "11/12 00:05");
 });
 
 test("what was bought, in a few words", () => {

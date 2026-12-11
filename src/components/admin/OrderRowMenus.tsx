@@ -4,7 +4,7 @@ import { Check, CircleHelp, Gift, LoaderCircle, MessageCircle, Star } from "luci
 import { useActionState, useState, useTransition } from "react";
 import { setOrderStatus, setPrepaid, type ActionState } from "@/app/actions/admin-orders";
 import { sendOrderMessage } from "@/app/actions/admin-order-messages";
-import { messageSlot, shortDate, type MessageKind, type SentAt } from "@/lib/order-messages";
+import { messageSlot, shortDateTime, type MessageKind, type SentAt } from "@/lib/order-messages";
 import { allowedNext, canSetPrepaid, deliveredByHand, holdsStock, ORDER_STATUSES, paymentState, undoesDelivery, type OrderStatus } from "@/lib/order-rules";
 import { useConfirm } from "./ConfirmDialog";
 import { PillMenu, type PillOption } from "./PillMenu";
@@ -208,7 +208,7 @@ const MESSAGE_UI: Record<MessageKind, { icon: typeof Star; button: [string, stri
  * The order's one WhatsApp action, which follows its status (lib/order-messages.ts messageSlot): confirm, then once
  * delivered the review request, then the offer; a cancelled order asks why. A click builds the message on the server
  * (a template at random), records the send and opens the WhatsApp app; sending itself stays by hand. Already sent:
- * a grey badge with the date, and sending again asks first. `kind` pins one message (the order page's review panel).
+ * a green check of the same size (the date and time only on hover; WhatsApp shows its own), and sending again asks first. `kind` pins one message (the order page's review panel).
  */
 export function WhatsAppAction({
   orderId,
@@ -237,8 +237,10 @@ export function WhatsAppAction({
   const readOnly = agent && slot.kind === "OFFER";
   if (readOnly) slot = { kind: "REVIEW", sentAt: sent.REVIEW };
   const ui = MESSAGE_UI[slot.kind];
-  const date = slot.sentAt ? shortDate(new Date(slot.sentAt)) : null;
-  const label = date ? `${tr(...ui.sent)} ✓ ${date}` : tr(...ui.button);
+  const date = slot.sentAt ? shortDateTime(new Date(slot.sentAt)) : null;
+  // Shown text has no date; the tooltip and screen readers get it.
+  const label = date ? tr(...ui.sent) : tr(...ui.button);
+  const title = date ? `${label} ${date}` : label;
 
   const send = async () => {
     if (readOnly) return;
@@ -259,25 +261,25 @@ export function WhatsAppAction({
   };
 
   const Icon = date ? Check : ui.icon;
-  const tone = date ? "bg-warm-200 text-warm-800 hover:bg-warm-300" : "bg-whatsapp text-ink hover:opacity-90";
+  const tone = date ? "bg-success-soft text-success hover:opacity-85" : "bg-whatsapp text-ink hover:opacity-90";
   return (
     <div className={panel ? "flex shrink-0 snap-end" : "relative"}>
       <button
         type="button"
         onClick={send}
         disabled={pending || readOnly}
-        aria-label={compact || panel ? label : undefined}
-        title={label}
+        aria-label={compact || panel || date ? title : undefined}
+        title={title}
         className={`${tone} disabled:cursor-default ${pending ? "opacity-60" : ""} ${
           panel
             ? "flex w-28 flex-col items-center justify-center gap-1.5 rounded-[1.75rem] px-2 text-center text-sm font-bold"
             : compact
-              ? `inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-yellow-300 ${date ? "px-2" : "w-8"}`
+              ? "inline-flex size-8 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-yellow-300"
               : "inline-flex min-h-11 items-center gap-2 rounded-lg px-4 font-semibold"
         }`}
       >
         {pending ? <LoaderCircle className={`${panel ? "size-6" : "size-4"} animate-spin`} aria-hidden="true" /> : <Icon className={panel ? "size-6" : "size-4"} aria-hidden="true" />}
-        {panel ? (date ? <span className="text-xs">{tr(...ui.sent)} {date}</span> : tr(...ui.short)) : compact ? (date ? <span dir="ltr">{date}</span> : null) : label}
+        {panel ? (date ? <span className="text-xs">{label}</span> : tr(...ui.short)) : compact ? null : label}
       </button>
       {error ? (
         <p role="alert" className={`${compact ? "absolute end-0 top-full z-10 w-48 rounded-lg bg-white p-2 shadow-lg" : "mt-1 max-w-64"} text-xs font-semibold text-danger`}>
