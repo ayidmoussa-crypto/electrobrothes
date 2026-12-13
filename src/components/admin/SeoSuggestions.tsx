@@ -1,9 +1,9 @@
 "use client";
 
-import { Check, ChevronDown, CircleAlert, LoaderCircle, RotateCcw, Brain, X } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
-import { acceptAllSeoSuggestions, acceptSeoSuggestion, generateSeoSuggestions, rejectSeoSuggestion, undoSeoSuggestion, type SeoActionState } from "@/app/actions/admin-seo";
+import { acceptAllSeoSuggestions, acceptSeoSuggestion, rejectSeoSuggestion, undoSeoSuggestion, type SeoActionState } from "@/app/actions/admin-seo";
 import { buttonClass } from "@/components/ui/button";
 import { scoreTone } from "@/lib/seo-content/checks";
 import type { ProductChanges, SuggestionView } from "@/lib/seo-content/service";
@@ -187,65 +187,6 @@ export function AcceptAllButton({ productId, count }: { productId: string; count
         {tr(`قبول الكل (${count})`, `Accept all (${count})`)}
       </button>
     </span>
-  );
-}
-/** The product page's panel: score, what is missing, the generate button, and this product's changes. */
-export function SeoPanel({ productId, score, missing, changes }: { productId: string; score: number; missing: { label: string; points: number }[]; changes: ProductChanges }) {
-  const [state, setState] = useState<SeoActionState>({});
-  const [pending, start] = useTransition();
-  const [showMissing, setShowMissing] = useState(false);
-  const router = useRouter();
-  const { tr } = useAdminTr();
-
-  const generate = () =>
-    start(async () => {
-      setState({});
-      try {
-        setState(await generateSeoSuggestions(productId));
-        router.refresh();
-      } catch {
-        setState({ ok: false, message: tr("ما قدرناش نوصلو للسيرفر. عاود جرب.", "Could not reach the server. Try again.") });
-      }
-    });
-
-  return (
-    <section className="admin-card overflow-hidden" aria-label={tr("السيو والمحتوى", "SEO & content")}>
-      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
-        <button type="button" onClick={() => setShowMissing((s) => !s)} aria-expanded={showMissing} disabled={!missing.length} className="flex cursor-pointer items-center gap-2 text-start disabled:cursor-default">
-          <ScoreBadge score={score} />
-          <span className="text-sm font-bold text-ink">{tr("نقطة السيو", "SEO score")}</span>
-          <span className="text-xs text-warm-600">{missing.length ? tr(`${missing.length} حاجة ناقصة`, `${missing.length} things missing`) : tr("كلشي كامل", "All complete")}</span>
-          {missing.length ? <ChevronDown className={`size-3.5 text-warm-600 transition-transform ${showMissing ? "rotate-180" : ""}`} aria-hidden="true" /> : null}
-        </button>
-        <button type="button" onClick={generate} disabled={pending} className={buttonClass({ className: "!min-h-10 !px-3 !text-sm" })}>
-          {pending ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Brain className="size-4" aria-hidden="true" />}
-          {tr("توليد بالذكاء الاصطناعي", "Generate with AI")}
-        </button>
-      </div>
-      {state.message ? (
-        <div className="px-3 pb-3">
-          <FormMessage state={state} />
-        </div>
-      ) : null}
-      {showMissing && missing.length ? (
-        <ul className="grid gap-x-4 border-t border-warm-200 px-3 py-2 text-sm text-warm-800 md:grid-cols-2">
-          {missing.map((m) => (
-            <li key={m.label} className="flex items-start justify-between gap-2 py-0.5">
-              <span>{m.label}</span>
-              <span className="shrink-0 text-xs font-semibold text-warm-600" dir="ltr">
-                +{m.points}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {changes.pending.length || changes.auto.length || changes.accepted.length ? (
-        <div className="border-t border-warm-200 bg-white">
-          <ChangesTable product={changes} />
-          <p className="border-t border-warm-200 bg-warm-50 px-3 py-1.5 text-xs text-warm-600">{tr("كل قبول ولا تراجع كيحدّث هاد الصفحة: احفظ تعديلاتك ديال المنتج قبل.", "Every accept or undo reloads this page: save your product edits first.")}</p>
-        </div>
-      ) : null}
-    </section>
   );
 }
 

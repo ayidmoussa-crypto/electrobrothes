@@ -206,7 +206,7 @@ export default async function SupportTicketPage({ params }: PageProps<"/admin/su
                   ? tr("المساعد كيقدم الملاحظات ديالك على المعرفة ديالو فهاد المنتوج.", "The assistant puts your notes first for this product.")
                   : tr("اختياري: المساعد كيعتمد على المعرفة التقنية ديالو. إلا عندك تجربة خاصة مع هاد المنتوج، زيدها هنا.", "Optional: the assistant uses its own technical knowledge. Add your own experience with this product here if you have some.")}
               </p>
-              <Link href={`/admin/products/${product.id}#support-guide`} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-ink underline underline-offset-4">
+              <Link href={`/admin/products/${product.id}?tab=specs#support-guide`} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-ink underline underline-offset-4">
                 {product.supportGuide ? tr("بدل الملاحظات", "Edit notes") : tr("زيد ملاحظات", "Add notes")}
               </Link>
             </Panel>

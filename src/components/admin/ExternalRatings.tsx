@@ -162,7 +162,7 @@ export function ExternalRatings({ productId, rows }: { productId: string; rows: 
   return (
     <Panel title={tr("تقييمات خارجية", "External ratings")}>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={search} disabled={searching} className={buttonClass({ className: "!min-h-10 !px-3 !text-sm" })}>
+        <button type="button" onClick={search} disabled={searching} className={buttonClass({ variant: "outline", className: "!min-h-10 !px-3 !text-sm" })}>
           {searching ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <Search className="size-4" aria-hidden="true" />}{tr("قلب على التقييمات", "Search for ratings")}
         </button>
         <button type="button" onClick={() => setAdding((a) => !a)} aria-expanded={adding} className={buttonClass({ variant: "outline", className: "!min-h-10 !px-3 !text-sm" })}>
