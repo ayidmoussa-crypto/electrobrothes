@@ -1,5 +1,4 @@
 import { erEnvOf } from "@/lib/carrier/expressrelais-send";
-import { DateField } from "@/components/ui/DateField";
 import { Select } from "@/components/ui/Select";
 import { Columns3, Download, Plus, Rows3, Search, ShieldAlert, X } from "lucide-react";
 import Image from "next/image";
@@ -19,6 +18,7 @@ import { requireStaff } from "@/lib/admin";
 import { ageLabel, filterQuery, orderWhere, parseOrderFilters, type OrderFilters } from "@/lib/admin-orders";
 import { OrderBoard, type BoardColumn, type BoardOrder } from "@/components/admin/OrderBoard";
 import { OrderCards } from "@/components/admin/OrderCards";
+import { OrderMoreFilters } from "@/components/admin/OrderMoreFilters";
 import { ProductFilter, type ProductOption } from "@/components/admin/ProductFilter";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -253,18 +253,23 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
         }
       />
 
-      {/* Phones: the search on its own row, then status, city and a search button; the dates and "suspicious only" are on desktop. */}
-      <form method="get" className="mb-4 flex flex-wrap items-end gap-2 admin-card p-2 lg:p-3">
+      {/*
+        Desktop: one line. The boxes say what they are ("all statuses", "all cities"), so their labels are for screen
+        readers only, and the filters used less often sit behind one button.
+        Phones: the search on its own row, then status, city and a search button.
+      */}
+      <form id="orders-filter" method="get" className="mb-4 flex flex-wrap items-center gap-2 admin-card p-2 lg:flex-nowrap">
         {f.view ? <input type="hidden" name="view" value={f.view} /> : null}
-        <label className="flex min-w-0 flex-col gap-1 text-xs text-warm-600 max-lg:basis-full">
-          <span className="max-lg:sr-only">{tr("بحث", "Search")}</span>
-          <input name="q" type="search" defaultValue={f.q} placeholder={tr("رقم الطلب، التتبع، الاسم، الهاتف أو المنتج", "Order number, tracking, name, phone or product")} className={`${input} w-56 max-lg:w-full`} />
+        <label className="relative min-w-0 max-lg:basis-full lg:flex-1">
+          <span className="sr-only">{tr("بحث", "Search")}</span>
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-warm-500" aria-hidden="true" />
+          <input name="q" type="search" defaultValue={f.q} placeholder={tr("رقم الطلب، التتبع، الاسم، الهاتف أو المنتج", "Order number, tracking, name, phone or product")} className={`${input} w-full ps-9 text-ellipsis`} />
         </label>
         {/* On the board each status is a column already. */}
-        <label className={`flex min-w-0 flex-col gap-1 text-xs text-warm-600 max-lg:flex-1 ${board ? "lg:hidden" : ""}`}>
-          <span className="max-lg:sr-only">{tr("الحالة", "Status")}</span>
-          <Select name="status" defaultValue={f.status ?? ""} className={`${input} max-lg:w-full`}>
-            <option value="">{tr("الكل", "All")}</option>
+        <label className={`min-w-0 max-lg:flex-1 lg:w-32 xl:w-36 ${board ? "lg:hidden" : ""}`}>
+          <span className="sr-only">{tr("الحالة", "Status")}</span>
+          <Select name="status" defaultValue={f.status ?? ""} className={`${input} w-full`}>
+            <option value="">{tr("كل الحالات", "All statuses")}</option>
             {ORDER_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {statusLabel(s, lang)}
@@ -272,9 +277,9 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
             ))}
           </Select>
         </label>
-        <label className="flex min-w-0 flex-col gap-1 text-xs text-warm-600 max-lg:flex-1">
-          <span className="max-lg:sr-only">{tr("المدينة", "City")}</span>
-          <Select name="city" defaultValue={f.city ?? ""} className={`${input} max-lg:w-full lg:max-w-48`}>
+        <label className="min-w-0 max-lg:flex-1 lg:w-32 xl:w-36">
+          <span className="sr-only">{tr("المدينة", "City")}</span>
+          <Select name="city" defaultValue={f.city ?? ""} className={`${input} w-full`}>
             <option value="">{tr("كل المدن", "All cities")}</option>
             {cityOptions.map((c) => (
               <option key={c.id} value={c.id}>
@@ -284,49 +289,30 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           </Select>
         </label>
         {/* Phones: on its own row, under status and city. Keyed by the choice so a new page starts from the URL's. */}
-        <div className="flex min-w-0 flex-col gap-1 text-xs text-warm-600 max-lg:order-last max-lg:basis-full">
-          <span className="max-lg:sr-only" aria-hidden="true">{tr("المنتج", "Product")}</span>
-          <ProductFilter key={f.products?.join("|")} options={products} defaultValue={f.products ?? []} className={`${input} w-52 max-lg:w-full`} />
+        <div className="min-w-0 max-lg:order-last max-lg:basis-full lg:w-36 xl:w-48">
+          <ProductFilter key={f.products?.join("|")} options={products} defaultValue={f.products ?? []} className={`${input} w-full`} />
         </div>
-        {/* Hidden on phones, but a date chosen on desktop still travels with the search. */}
-        <label className="flex flex-col gap-1 text-xs text-warm-600 max-lg:hidden">
-          {tr("من", "From")}
-          <DateField name="from" defaultValue={f.from} className={input} lang={lang} />
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-warm-600 max-lg:hidden">
-          {tr("إلى", "To")}
-          <DateField name="to" defaultValue={f.to} className={input} lang={lang} />
-        </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm text-warm-800 max-lg:hidden">
-          <input type="checkbox" name="risky" value="1" defaultChecked={f.risky} className="size-5 accent-ink" />
-          {tr("المشبوهة فقط", "Suspicious only")}
-        </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm text-warm-800 max-lg:hidden">
-          <input type="checkbox" name="review" value="ask" defaultChecked={f.reviewAsk} className="size-5 accent-ink" />
-          {tr("كيتسناو طلب التقييم", "Awaiting a review request")}
-        </label>
-        <label className="flex flex-col gap-1 text-xs text-warm-600 max-lg:hidden">
-          {tr("رسائل واتساب", "WhatsApp messages")}
-          <Select name="msg" defaultValue={f.msg ?? ""} className={input}>
-            <option value="">{tr("الكل", "All")}</option>
-            <option value="review_sent">{tr("التقييم تصيفط", "Review sent")}</option>
-            <option value="offer_sent">{tr("العرض تصيفط", "Offer sent")}</option>
-            <option value="cancel_nomsg">{tr("ملغية بلا رسالة", "Cancelled, no message")}</option>
-          </Select>
-        </label>
+        <OrderMoreFilters
+          key={[f.from, f.to, f.msg, f.risky, f.reviewAsk].join("|")}
+          formId="orders-filter"
+          defaultValue={{ from: f.from ?? "", to: f.to ?? "", msg: f.msg ?? "", risky: !!f.risky, review: !!f.reviewAsk }}
+          fieldClass={input}
+        />
         <button type="submit" aria-label={tr("تصفية", "Filter")} className={buttonClass({ variant: "dark", className: "shrink-0 max-lg:size-11! max-lg:px-0!" })}>
           <Search className="size-4.5 lg:hidden" aria-hidden="true" />
           <span className="max-lg:hidden">{tr("تصفية", "Filter")}</span>
         </button>
-        {/* Phones show "clear" only when something is filtered. */}
-        <Link
-          href={`/admin/orders${filterQuery({ page: 1, view: f.view })}`}
-          aria-label={tr("مسح", "Clear")}
-          className={buttonClass({ variant: "ghost", className: `shrink-0 max-lg:size-11! max-lg:px-0! ${f.q || f.status || f.city || f.products?.length || f.from || f.to || f.risky || f.reviewAsk || f.msg ? "" : "max-lg:hidden"}` })}
-        >
-          <X className="size-4.5 lg:hidden" aria-hidden="true" />
-          <span className="max-lg:hidden">{tr("مسح", "Clear")}</span>
-        </Link>
+        {/* "Clear" shows only when something is filtered. */}
+        {f.q || f.status || f.city || f.products?.length || f.from || f.to || f.risky || f.reviewAsk || f.msg ? (
+          <Link
+            href={`/admin/orders${filterQuery({ page: 1, view: f.view })}`}
+            aria-label={tr("مسح", "Clear")}
+            title={tr("مسح الفلاتر", "Clear the filters")}
+            className={buttonClass({ variant: "ghost", className: "size-11! shrink-0 px-0!" })}
+          >
+            <X className="size-4.5" aria-hidden="true" />
+          </Link>
+        ) : null}
       </form>
 
       <OrderSelectionProvider ids={shown.map((o) => o.id)}>
