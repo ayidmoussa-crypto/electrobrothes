@@ -1,6 +1,6 @@
 import { erEnvOf } from "@/lib/carrier/expressrelais-send";
 import { Select } from "@/components/ui/Select";
-import { Columns3, Download, Plus, Rows3, Search, ShieldAlert, X } from "lucide-react";
+import { Columns3, Plus, Rows3, Search, ShieldAlert, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { CarrierLogo } from "@/components/admin/CarrierLogo";
@@ -230,25 +230,19 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                   key={label}
                   href={`/admin/orders${filterQuery({ ...f, view, page: 1 })}`}
                   aria-current={f.view === view ? "page" : undefined}
-                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-semibold transition-colors ${f.view === view ? "bg-white text-ink shadow-sm" : "text-warm-600 hover:text-ink"}`}
+                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-md px-3 text-sm font-semibold transition-colors ${f.view === view ? "bg-white text-ink shadow-sm" : "text-warm-600 hover:text-ink"}`}
                 >
                   <Icon className="size-4" aria-hidden="true" />
                   {label}
                 </Link>
               ))}
             </nav>
-            {/* Phones get the round button over the list instead. */}
-            <Link href="/admin/orders/new" className={buttonClass({ className: "max-lg:hidden" })}>
+            {!agent && carriers.some((c) => c.isActive && erEnvOf(c.apiBaseUrl)) ? <RefreshStatuses /> : null}
+            {/* Last, at the edge of the page: its one yellow action. Phones get the round button over the list instead. */}
+            <Link href="/admin/orders/new" className={buttonClass({ className: "min-h-10! px-4! text-sm! max-lg:hidden" })}>
               <Plus className="size-4" aria-hidden="true" />
               {tr("إضافة طلب", "New order")}
             </Link>
-            {!agent && carriers.some((c) => c.isActive && erEnvOf(c.apiBaseUrl)) ? <RefreshStatuses /> : null}
-            {/* The carrier's CSV is a desk job: desktop only. */}
-            {/* Outline: "add an order" is the page's one yellow action. */}
-            {agent ? null : <a href={`/admin/orders/export${filterQuery({ ...f, page: 1 })}`} className={buttonClass({ variant: "outline", className: "max-lg:hidden" })}>
-              <Download className="size-4" aria-hidden="true" />
-              {tr("تصدير CSV لشركة التوصيل", "Export CSV for the carrier")}
-            </a>}
           </>
         }
       />

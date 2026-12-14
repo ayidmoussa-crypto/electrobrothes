@@ -24,7 +24,7 @@ export function RefreshStatuses() {
           router.refresh();
         })
       }
-      className={buttonClass({ variant: "ghost", className: "max-lg:hidden" })}
+      className={buttonClass({ variant: "outline", className: "min-h-10! px-4! text-sm! max-lg:hidden" })}
     >
       {pending ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="size-4" aria-hidden="true" />}
       {tr("تحديث الحالات", "Refresh statuses")}
