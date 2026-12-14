@@ -152,7 +152,8 @@ export function DateField({
         }}
         className={`${className} flex cursor-pointer items-center justify-between gap-2 text-start transition-colors hover:border-warm-300 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-yellow-300 disabled:cursor-not-allowed disabled:text-warm-400`}
       >
-        <span dir="ltr" className={`min-w-0 flex-1 truncate text-start ${shown ? "" : "text-warm-500"}`}>
+        {/* In its language's direction: left to right, the Arabic month and the year swapped places. */}
+        <span dir={flip ? "rtl" : "ltr"} className={`min-w-0 flex-1 truncate text-start ${shown ? "" : "text-warm-500"}`}>
           {shown ?? (time ? w.pickTime : w.pick)}
         </span>
         <CalendarDays className="size-4 shrink-0 text-warm-500" aria-hidden="true" />

@@ -547,7 +547,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
                             <input name="amount" type="number" min={1} required className={field} />
                           </Field>
                           <Field name={tr("التاريخ", "Date")}>
-                            <DateField name="spentOn" required defaultValue={today} className={field} lang={lang} />
+                            <DateField name="spentOn" required defaultValue={today} className={`${field} max-md:px-2! max-md:text-sm!`} lang={lang} />
                           </Field>
                           <Field name={tr("ملاحظة", "Note")}>
                             <input name="note" maxLength={200} className={field} />

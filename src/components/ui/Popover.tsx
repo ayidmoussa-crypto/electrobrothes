@@ -12,10 +12,11 @@ const SURFACE = {
 } as const;
 
 /**
- * Where a panel opens: inside the admin's themed root when there is one (so night mode reaches it), else the page root.
+ * Where a panel opens: inside the window (native <dialog>) its button is in, because an open window covers and blocks
+ * everything outside it; else inside the admin's themed root (so night mode reaches it), else the page root.
  * Called from the click that opens the panel.
  */
-export const panelHost = (from: Element | null) => from?.closest(".admin-theme") ?? document.body;
+export const panelHost = (from: Element | null) => from?.closest("dialog, .admin-theme") ?? document.body;
 
 /**
  * The floating panel under Select and DateField. It sits at the page root (fixed position) so a scrolling table or a
