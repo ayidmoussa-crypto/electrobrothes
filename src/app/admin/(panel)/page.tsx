@@ -9,7 +9,6 @@ import {
   Plus,
   TrendingDown,
   TrendingUp,
-  Truck,
   Zap,
 } from "lucide-react";
 import Image from "next/image";
@@ -80,7 +79,6 @@ const T = {
     expenses: "مصاريف المشروع",
     adPerOrder: (v: string) => `الإعلان لكل طلب ${v}`,
     todayTitle: "نتائج اليوم",
-    exportReady: "صدّر لشركة التوصيل",
     seeAll: "شوف الكل",
     confirmedShort: "مؤكَّدة",
     ringLabel: (n: number, all: number) => `${n} مؤكَّدة من ${all} طلب اليوم`,
@@ -146,7 +144,6 @@ const T = {
     expenses: "Business expenses",
     adPerOrder: (v: string) => `${v} ads per order`,
     todayTitle: "Today's results",
-    exportReady: "Export for the carrier",
     seeAll: "See all",
     confirmedShort: "confirmed",
     ringLabel: (n: number, all: number) => `${n} confirmed of ${all} orders today`,
@@ -429,19 +426,9 @@ function Today({
           </h2>
           <span className="text-sm text-warm-600">{dateLine}</span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {ready ? (
-            // A CSV download from a route handler, not a page: a plain link, never client-side navigation.
-            // eslint-disable-next-line @next/next/no-html-link-for-pages
-            <a href="/admin/orders/export?status=CONFIRMED" className={buttonClass({ className: "min-h-10! px-4! text-sm" })}>
-              <Truck className="size-4 rtl:-scale-x-100" aria-hidden="true" />
-              {t.exportReady}
-            </a>
-          ) : null}
-          <Link href="/admin/orders?status=CONFIRMED" className={buttonClass({ variant: "outline", className: "min-h-10! px-4! text-sm" })}>
-            {t.seeAll}
-          </Link>
-        </div>
+        <Link href="/admin/orders?status=CONFIRMED" className={buttonClass({ variant: "outline", className: "min-h-10! px-4! text-sm" })}>
+          {t.seeAll}
+        </Link>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-0">
