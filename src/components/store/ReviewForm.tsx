@@ -28,6 +28,9 @@ async function shrink(file: File) {
 export function ReviewForm({ token, locale, item, photos }: { token: string; locale: string; item: { id: string; name: string; variant: string | null; image: string | null }; photos: boolean }) {
   const t = useTranslations("reviewForm");
   const [rating, setRating] = useState(0);
+  // A mouse over the stars previews that many; leaving shows the picked ones again.
+  const [hover, setHover] = useState(0);
+  const shown = hover || rating;
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState(false);
@@ -77,14 +80,34 @@ export function ReviewForm({ token, locale, item, photos }: { token: string; loc
     <form action={action} onSubmit={(e) => submitKeepingValues(e, action)} className="flex flex-col gap-4 rounded-xl border border-warm-200 bg-white p-4">
       {header}
       <fieldset>
-        <legend className="mb-1 text-sm font-semibold text-ink">{t("stars")}</legend>
-        <div className="flex gap-1">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <label key={n} className="grid size-11 cursor-pointer place-items-center rounded-lg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-yellow-300">
-              <input type="radio" name="rating" value={n} required className="sr-only" checked={rating === n} onChange={() => setRating(n)} aria-label={t("starLabel", { n })} />
-              <Star className={`size-8 ${n <= rating ? "fill-yellow-500 text-yellow-700" : "fill-warm-200 text-warm-300"}`} aria-hidden="true" />
-            </label>
-          ))}
+        <legend className="mb-2 flex w-full items-baseline justify-between gap-2 text-sm font-semibold text-ink">
+          {t("stars")}
+          {/* The word for the stars under the finger (or the ones picked): "Excellent", "Good"… */}
+          <span aria-live="polite" className={`text-base font-extrabold ${shown ? "text-ink" : "font-medium text-warm-500"}`}>
+            {shown ? `${t(`level${shown}`)} · ${shown}/5` : t("pickStars")}
+          </span>
+        </legend>
+        <div className="grid grid-cols-5 gap-2" onMouseLeave={() => setHover(0)}>
+          {[1, 2, 3, 4, 5].map((n) => {
+            const on = n <= shown;
+            return (
+              <label
+                key={n}
+                onMouseEnter={() => setHover(n)}
+                className={`grid h-14 cursor-pointer place-items-center rounded-2xl border transition-colors duration-150 active:scale-95 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-yellow-300 ${
+                  on ? "border-yellow-600 bg-yellow-500" : "border-warm-200 bg-warm-50 hover:bg-warm-100"
+                }`}
+              >
+                <input type="radio" name="rating" value={n} required className="sr-only" checked={rating === n} onChange={() => setRating(n)} aria-label={t("starLabel", { n })} />
+                <Star
+                  key={rating === n ? "picked" : "idle"}
+                  className={`size-7 transition-colors ${rating === n ? "star-pop" : ""} ${on ? "fill-ink text-ink" : "fill-transparent text-warm-400"}`}
+                  strokeWidth={on ? 1.5 : 1.75}
+                  aria-hidden="true"
+                />
+              </label>
+            );
+          })}
         </div>
       </fieldset>
       <Field id={`comment-${item.id}`} label={t("comment")} required>

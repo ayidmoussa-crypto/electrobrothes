@@ -410,6 +410,20 @@
     translate: 0 0.5rem;
   }
 }
+/* The star just picked on the review form: a small pop. */
+@keyframes star-pop {
+  40% {
+    scale: 1.18;
+  }
+}
+.star-pop {
+  animation: star-pop 260ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .star-pop {
+    animation: none;
+  }
+}
 
 dialog.drawer {
   translate: 0 0;
