@@ -72,7 +72,8 @@ export function ProductSlider({
       >
         {Children.map(children, (child) => (
           <li className={`flex shrink-0 snap-start ${itemClassName}`}>
-            <div className="flex-1">{child}</div>
+            {/* min-w-0: a long word or name must not push the card over its neighbour. */}
+            <div className="min-w-0 flex-1">{child}</div>
           </li>
         ))}
       </ul>

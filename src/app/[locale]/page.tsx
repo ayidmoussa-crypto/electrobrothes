@@ -225,8 +225,8 @@ async function Testimonials({ locale }: { locale: Locale }) {
                     ))}
                   </span>
                   {r.city ? (
-                    <span className="mt-1 block truncate text-sm text-warm-600">
-                      <bdi>{r.city}</bdi>
+                    <span dir="auto" className={`mt-1 block truncate text-sm text-warm-600 ${locale === "ar" ? "text-right" : "text-left"}`}>
+                      {r.city}
                     </span>
                   ) : null}
                 </span>
@@ -236,7 +236,7 @@ async function Testimonials({ locale }: { locale: Locale }) {
               </figcaption>
               {/* dir="auto": customers write in Arabic or Latin letters; punctuation and the cut "…" follow the text, the alignment follows the page. */}
               <blockquote className="mt-5 flex-1 text-lg leading-relaxed text-ink">
-                <p dir="auto" className={`line-clamp-5 ${locale === "ar" ? "text-right" : "text-left"}`}>
+                <p dir="auto" className={`line-clamp-5 wrap-anywhere ${locale === "ar" ? "text-right" : "text-left"}`}>
                   {r.comment}
                 </p>
               </blockquote>
@@ -246,7 +246,7 @@ async function Testimonials({ locale }: { locale: Locale }) {
                     <Image src={image} alt="" fill sizes="64px" unoptimized={image.endsWith(".svg")} className="object-contain" />
                   </span>
                 ) : null}
-                <span className="line-clamp-2 text-sm font-medium text-ink">{name}</span>
+                <span className="line-clamp-2 min-w-0 text-sm font-medium wrap-anywhere text-ink">{name}</span>
               </Link>
             </figure>
           );
