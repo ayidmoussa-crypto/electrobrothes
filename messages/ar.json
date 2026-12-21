@@ -51,8 +51,7 @@
     "promoUpTo": "تخفيضات تصل إلى",
     "promoCount": "{count, plural, one {منتج واحد بثمن مخفض} two {منتجان بثمن مخفض} few {# منتجات بثمن مخفض} other {# منتجاً بثمن مخفض}}",
     "testimonialsTitle": "ماذا يقول زبناؤنا",
-    "viewAll": "عرض الكل",
-    "bought": "اشترى {product}"
+    "viewAll": "عرض الكل"
   },
   "offers": {
     "bannerLabel": "عروض الأسبوع",

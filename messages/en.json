@@ -51,8 +51,7 @@
     "promoUpTo": "Price cuts of up to",
     "promoCount": "{count, plural, one {1 product on sale} other {# products on sale}}",
     "testimonialsTitle": "What our customers say",
-    "viewAll": "View all",
-    "bought": "Bought {product}"
+    "viewAll": "View all"
   },
   "offers": {
     "bannerLabel": "Offers of the week",

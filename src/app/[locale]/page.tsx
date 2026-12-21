@@ -1,5 +1,6 @@
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Quote, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import Image from "next/image";
 import { Suspense } from "react";
 import { BrandStrip } from "@/components/store/BrandStrip";
 import { BundlesSection } from "@/components/store/BundlesSection";
@@ -195,36 +196,62 @@ async function Brands() {
   );
 }
 
+/** Verified five-star reviews in one swipeable row: who, what they said, and the product they bought (a link to it). */
 async function Testimonials({ locale }: { locale: Locale }) {
-  const [t, reviews] = await Promise.all([getTranslations("home"), getTestimonials()]);
+  const [t, tl, reviews] = await Promise.all([getTranslations("home"), getTranslations("listing"), getTestimonials()]);
   if (!reviews.length) return null;
   return (
     <section className="mx-auto max-w-7xl px-4 py-12">
       <SectionHeader title={t("testimonialsTitle")} locale={locale} />
-      <ul className="grid gap-4 md:grid-cols-3">
-        {reviews.map((r) => (
-          <li key={r.id}>
-            <figure className="flex h-full flex-col rounded-xl border border-warm-200 bg-white p-5">
-              <Quote className="size-6 text-warm-300" aria-hidden="true" />
-              <blockquote className="mt-2 flex-1 text-warm-800">{r.comment}</blockquote>
-              <figcaption className="mt-4 border-t border-warm-200 pt-3">
-                <span className="flex items-center gap-1" aria-hidden="true">
-                  {Array.from({ length: r.rating }, (_, i) => (
-                    <Star key={i} className="size-4 fill-yellow-500 text-yellow-700" />
-                  ))}
+      <ProductSlider
+        label={t("testimonialsTitle")}
+        prevLabel={tl("previous")}
+        nextLabel={tl("next")}
+        itemClassName="w-[85%] sm:w-[calc((100%-1rem)/2)] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]"
+      >
+        {reviews.map((r) => {
+          const name = locale === "ar" ? r.product.nameAr : r.product.nameEn;
+          const image = r.product.images[0]?.url;
+          return (
+            <figure key={r.id} className="flex h-full flex-col rounded-xl bg-warm-100 p-5">
+              <figcaption className="flex items-start justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block truncate font-bold text-ink">
+                    <bdi>{r.authorName}</bdi>
+                  </span>
+                  <span className="mt-1.5 flex items-center gap-0.5" role="img" aria-label={`${r.rating}/5`}>
+                    {Array.from({ length: r.rating }, (_, i) => (
+                      <Star key={i} className="size-4 fill-yellow-500 text-yellow-700" aria-hidden="true" />
+                    ))}
+                  </span>
+                  {r.city ? (
+                    <span className="mt-1 block truncate text-sm text-warm-600">
+                      <bdi>{r.city}</bdi>
+                    </span>
+                  ) : null}
                 </span>
-                <span className="mt-1 block font-bold text-ink">
-                  {r.authorName}
-                  {r.city ? <span className="font-normal text-warm-600"> · {r.city}</span> : null}
-                </span>
-                <span className="block text-sm text-warm-600">
-                  {t("bought", { product: locale === "ar" ? r.product.nameAr : r.product.nameEn })}
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-warm-200 font-bold text-ink uppercase" aria-hidden="true">
+                  {Array.from(r.authorName.trim())[0]}
                 </span>
               </figcaption>
+              {/* dir="auto": customers write in Arabic or Latin letters; punctuation and the cut "…" follow the text, the alignment follows the page. */}
+              <blockquote className="mt-5 flex-1 text-lg leading-relaxed text-ink">
+                <p dir="auto" className={`line-clamp-5 ${locale === "ar" ? "text-right" : "text-left"}`}>
+                  {r.comment}
+                </p>
+              </blockquote>
+              <Link href={`/products/${r.product.slug}`} className="mt-6 flex items-center gap-3 rounded-lg bg-white p-3 transition-colors hover:bg-warm-50">
+                {image ? (
+                  <span className="relative size-16 shrink-0">
+                    <Image src={image} alt="" fill sizes="64px" unoptimized={image.endsWith(".svg")} className="object-contain" />
+                  </span>
+                ) : null}
+                <span className="line-clamp-2 text-sm font-medium text-ink">{name}</span>
+              </Link>
             </figure>
-          </li>
-        ))}
-      </ul>
+          );
+        })}
+      </ProductSlider>
     </section>
   );
 }

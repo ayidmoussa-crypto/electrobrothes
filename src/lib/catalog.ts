@@ -220,13 +220,13 @@ export async function getProductSlugs() {
   return db.product.findMany({ where: visible(), select: { slug: true, updatedAt: true } });
 }
 
-export async function getTestimonials(take = 3) {
+export async function getTestimonials(take = 8) {
   "use cache";
   cacheLife("hours");
   cacheTag("products");
   return db.review.findMany({
-    where: { isApproved: true, verified: true, rating: 5 },
-    select: { id: true, authorName: true, city: true, rating: true, comment: true, product: { select: { nameAr: true, nameEn: true } } },
+    where: { isApproved: true, verified: true, rating: 5, comment: { not: "" }, product: visible() },
+    select: { id: true, authorName: true, city: true, rating: true, comment: true, product: { select: { slug: true, nameAr: true, nameEn: true, images: { orderBy: { sortOrder: "asc" }, take: 1, select: { url: true } } } } },
     orderBy: { createdAt: "desc" },
     take,
   });
