@@ -953,6 +953,28 @@ model AutomationJob {
   @@index([createdAt])
 }
 
+// ───────────────────────── Agency CRM (webhook outbox) ─────────────────────────
+
+// One message for the agency's CRM (lib/crm.ts): a new order or a status change, kept until the CRM answers 200.
+// Queued only while CRM_WEBHOOK_URL and CRM_WEBHOOK_SECRET are set; sent right away, a failure is retried by the
+// cron (/api/cron/crm) and by the next order's send. orderId is a plain id: the order may be deleted, the message stays.
+model CrmOutbox {
+  id        String    @id @default(cuid())
+  orderId   String
+  // "order" or "status".
+  kind      String
+  payload   Json
+  attempts  Int       @default(0)
+  // Not sent before this time: the retry wait, or a short hold while one run is sending it.
+  nextAt    DateTime  @default(now())
+  sentAt    DateTime?
+  // The CRM's last answer or the network error, cut to 300.
+  lastError String?
+  createdAt DateTime  @default(now())
+
+  @@index([sentAt, createdAt])
+}
+
 // ───────────────────────── Visitor analytics ─────────────────────────
 
 // One thing a shopper did in the shop (lib/visitors.ts). First-party and anonymous: a random visitor id (one-year

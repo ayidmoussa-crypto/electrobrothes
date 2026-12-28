@@ -5,6 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { expireAdminStats } from "./admin-stats-tag";
 import { db } from "./db";
 import { channelOfManualSource, SHOP_CHANNEL, type Touch } from "./attribution";
+import { queueCrmOrder, queueCrmStatus } from "./crm-outbox";
 import { manualTotals, type ManualOrderInput } from "./manual-order";
 import { bundleDiscount } from "./bundles";
 import { bundleRulesFor } from "./bundles-data";
@@ -191,6 +192,19 @@ export async function placeOrder(
         });
       });
       expireAdminStats();
+      await queueCrmOrder(order.id, {
+        number: order.number,
+        status: "NEW",
+        customerName: input.name,
+        phone: input.phone,
+        cityName: city.nameAr,
+        address: input.address,
+        subtotal: totals.subtotal,
+        discount: totals.discount,
+        channel: ctx.touch?.channel ?? "DIRECT",
+        channelDetail: ctx.touch?.detail ?? null,
+        items: lines.map((l) => ({ sku: l.v.sku, name: l.v.product.nameAr, quantity: l.qty, unitPrice: l.v.price })),
+      });
       return { ok: true, orderId: order.id, number: order.number } satisfies PlaceOrderResult;
     } catch (error) {
       if (error instanceof CouponUsedUp) return { ok: false, error: "coupon", couponError: "used_up" } satisfies PlaceOrderResult;
@@ -281,6 +295,20 @@ export async function createManualOrder(input: ManualOrderInput, actor: string, 
   }
   if (!order) return { ok: false, error: "unavailable" };
   expireAdminStats();
+  // Sent as NEW; the confirmation or shop sale just below follows as a status change.
+  await queueCrmOrder(order.id, {
+    number: order.number,
+    status: "NEW",
+    customerName: input.name,
+    phone: input.phone,
+    cityName: city.nameAr,
+    address: input.address,
+    subtotal: totals.subtotal,
+    discount: totals.discount,
+    channel: input.startAs === "DELIVERED" ? SHOP_CHANNEL : channelOfManualSource(input.source),
+    channelDetail: null,
+    items: input.items.map((l) => ({ sku: byId.get(l.variantId)!.sku, name: byId.get(l.variantId)!.product.nameAr, quantity: l.qty, unitPrice: l.unitPrice })),
+  });
 
   if (input.startAs === "NEW") return { ok: true, orderId: order.id, number: order.number };
   try {
@@ -405,7 +433,7 @@ export class OrderTransitionError extends Error {
  * cancel / return, and logs who did it. Row-locked so two admins cannot double-apply.
  */
 export async function changeOrderStatus(orderId: string, to: OrderStatus, actor: string, note?: string, opts: { manual?: boolean; byId?: string; agent?: boolean } = {}) {
-  const stockMoved = await db.$transaction(async (tx) => {
+  const { stockMoved, number, changed } = await db.$transaction(async (tx) => {
     const [order] = await tx.$queryRaw<{ status: OrderStatus; stockDeducted: boolean; number: string; total: number; prepaidAt: Date | null; carrierFee: number | null; couponCode: string | null }[]>`
       SELECT "status", "stockDeducted", "number", "total", "prepaidAt", "carrierFee", "couponCode" FROM "Order" WHERE "id" = ${orderId} FOR UPDATE`;
     if (!order) throw new OrderTransitionError("not_found");
@@ -458,10 +486,11 @@ export async function changeOrderStatus(orderId: string, to: OrderStatus, actor:
         logs: { create: { fromStatus: order.status, toStatus: to, actor, note: (byHand ? "سلّمتها بيدك: بلا رسوم توصيل، والفلوس عندك" : note)?.slice(0, 500) } },
       },
     });
-    return plan.stock !== null;
+    return { stockMoved: plan.stock !== null, number: order.number, changed: order.status !== to };
   });
   // The dashboard and finance figures moved with the status (and the stock, when it moved).
   expireAdminStats();
+  if (changed) await queueCrmStatus(orderId, number, to);
   // Stock shown on product pages changed.
   if (stockMoved) revalidateTag("products", "max");
 }
