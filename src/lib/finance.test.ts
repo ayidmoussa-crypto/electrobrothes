@@ -78,7 +78,7 @@ test("net profit = revenue − goods − delivery − returns − expenses − s
   assert.equal(p.stockLoss, 10);
   assert.equal(p.netProfit, 75);
   assert.equal(p.margin, 17);
-  assert.equal(p.perOrder, 25);
+  assert.equal(p.perOrder, 38); // 75 over the 2 delivered orders; the returned one is not counted in
   assert.equal(p.costPerDelivered, 20);
 });
 

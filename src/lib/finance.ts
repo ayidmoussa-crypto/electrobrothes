@@ -171,7 +171,6 @@ export function computeProfit(i: ProfitInput) {
 
   const grossProfit = revenue - cogs - deliveryCost;
   const netProfit = grossProfit - returnsCost - businessExpenses - stockLoss;
-  const outcomes = i.delivered.length + i.returned.length;
 
   return {
     revenue,
@@ -188,8 +187,9 @@ export function computeProfit(i: ProfitInput) {
     afterPersonal: netProfit - personalExpenses,
     /** Net profit as a share of revenue; null with no sales. */
     margin: revenue > 0 ? Math.round((netProfit / revenue) * 100) : null,
-    /** Average net result per order that reached an outcome; null with none. */
-    perOrder: outcomes > 0 ? Math.round(netProfit / outcomes) : null,
+    /** Net profit per delivered order: a refused parcel costs nothing (the carrier charges only on delivery), so it is
+     * not counted in. Null with no delivery. */
+    perOrder: i.delivered.length > 0 ? Math.round(netProfit / i.delivered.length) : null,
     /** Ad cost per delivered order; null with no delivery or no ad spend. */
     costPerDelivered: i.delivered.length && adSpend ? Math.round(adSpend / i.delivered.length) : null,
     gaps: { unitsWithoutCost, deliveredWithoutFee },
