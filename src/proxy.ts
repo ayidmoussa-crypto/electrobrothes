@@ -2,6 +2,7 @@ import createMiddleware from "next-intl/middleware";
 import { NextResponse, type NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
 import { CHANNEL_COOKIE, CHANNEL_MAX_AGE, decodeTouch, detectTouch, encodeTouch, nextTouch, shortLinkTouch, type Touch } from "./lib/attribution";
+import { legacyListing } from "./lib/legacy-redirects";
 import { SESSION_COOKIE } from "./lib/session";
 import { missingPagePath, movedProductPath } from "./lib/seo-content/slug";
 
@@ -13,6 +14,9 @@ export default async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === "/admin" || request.nextUrl.pathname.startsWith("/admin/")) return adminGate(request);
   const short = shortLinkTouch(request.nextUrl.pathname);
   if (short) return shortLink(request, short);
+  // Old shop listings: one permanent redirect, without the old filters (see legacyListing).
+  const listing = legacyListing(request.nextUrl.pathname);
+  if (listing) return remember(request, NextResponse.redirect(new URL(listing, request.nextUrl.origin), 308));
   return remember(request, await route(request));
 }
 

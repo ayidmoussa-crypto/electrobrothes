@@ -5,6 +5,8 @@ import { siteUrl } from "@/lib/seo";
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
+      // No shoppers come from Baidu, and it crawled tens of thousands of old addresses a day. Also blocked in the Vercel firewall.
+      { userAgent: "Baiduspider", disallow: "/" },
       {
         userAgent: "*",
         allow: "/",

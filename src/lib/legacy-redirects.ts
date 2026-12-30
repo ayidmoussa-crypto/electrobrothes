@@ -77,12 +77,67 @@ const CATEGORIES: Record<string, string> = {
 type Redirect = { source: string; destination: string; permanent: true };
 const to = (source: string, destination: string): Redirect => ({ source, destination, permanent: true });
 
-/** Order matters: the first matching rule wins, so the specific ones come before the catch-alls. */
+/** Old product pages, for next.config. Order matters: the first matching rule wins, so the renamed ones come first. */
 export function legacyRedirects(): Redirect[] {
-  return [
-    ...Object.entries(PRODUCTS).map(([slug, dest]) => to(`/product/${slug}`, dest)),
-    to("/product/:slug", "/products/:slug"),
-    ...Object.entries(CATEGORIES).flatMap(([slug, dest]) => [to(`/product-category/${slug}`, dest), to(`/product-category/${slug}/:rest*`, dest)]),
-    ...["/product-category", "/product-tag", "/product-brand", "/shop", "/home", "/my-account", "/wishlist"].map((p) => to(`${p}/:rest*`, "/")),
-  ];
+  return [...Object.entries(PRODUCTS).map(([slug, dest]) => to(`/product/${slug}`, dest)), to("/product/:slug", "/products/:slug")];
+}
+
+// Brands the shop still sells: their old pages open the catalog filtered on the brand. Others go to what they were known for.
+const BRANDS = new Set(["anker", "belkin", "edifier", "haylou", "honor", "otterbox", "oukitel", "qcy", "ugreen", "usams", "xiaomi"]);
+const GONE_BRANDS: Record<string, string> = {
+  amazfit: "/category/smartwatches",
+  hifuture: "/category/headphones",
+  jbl: "/category/headphones",
+  veger: "/category/power-banks",
+};
+const TAGS: Record<string, string> = { charger: "/category/chargers", earbuds: "/category/headphones" };
+
+/** Own entries only: "constructor" in an address is not a tag. */
+const pick = (table: Record<string, string>, key: string | undefined) => (key && Object.hasOwn(table, key) ? table[key] : null);
+
+function brandPage(name: string | undefined) {
+  const slug = name === "xioami" ? "xiaomi" : (name ?? "");
+  return BRANDS.has(slug) ? `/search?brand=${slug}` : pick(GONE_BRANDS, slug);
+}
+
+/**
+ * The page that replaces an old WooCommerce listing (shop, brand, tag, category...), or null when the address is not one.
+ * Used by the proxy rather than next.config: a next.config redirect keeps the old filters (?orderby=, ?min_price=...), so
+ * every filter combination robots crawl became a new address of the home page, rendered again each time.
+ */
+export function legacyListing(pathname: string): string | null {
+  let path: string;
+  try {
+    path = decodeURIComponent(pathname).toLowerCase();
+  } catch {
+    return null;
+  }
+  const parts = path.split("/").filter(Boolean);
+  const prefix = parts[0] === "en" ? "/en" : "";
+  if (parts[0] === "en" || parts[0] === "ar") parts.shift();
+  const [section, first, second] = parts;
+  const page = () => {
+    switch (section) {
+      case "shop":
+      case "shop-2":
+        return (first === "brand" && brandPage(second)) || "/";
+      case "brand":
+      case "product-brand":
+      case "العلامة التجارية":
+        return brandPage(first) ?? "/";
+      case "product-tag":
+        return pick(TAGS, first) ?? brandPage(first) ?? "/";
+      case "product-category":
+        return pick(CATEGORIES, first) ?? "/";
+      case "home":
+      case "my-account":
+      case "my-account-2":
+      case "wishlist":
+        return "/";
+      default:
+        return null;
+    }
+  };
+  const target = page();
+  return target && prefix + (prefix && target === "/" ? "" : target);
 }
