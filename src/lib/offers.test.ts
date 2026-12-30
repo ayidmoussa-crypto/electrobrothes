@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { campaignEventInput, campaignRates, isLive, isShopImage, offerHref, offerInput, orderBucket } from "./offers";
+import { cacheUntilNext, campaignEventInput, campaignRates, isLive, isShopImage, offerHref, offerInput, orderBucket } from "./offers";
 
 const NOW = Date.parse("2026-11-16T12:00:00Z");
 const d = (iso: string) => new Date(iso);
@@ -17,6 +17,13 @@ test("“shop now” goes to the offer page only when asked for and published", 
   assert.equal(offerHref({ link: "page" }, "qcy-t13", true), "/offers/qcy-t13");
   assert.equal(offerHref({ link: "page" }, "qcy-t13", false), "/products/qcy-t13");
   assert.equal(offerHref({ link: "product" }, "qcy-t13", true), "/products/qcy-t13");
+});
+
+test("the cached copy lasts an hour, or until the next start or end date", () => {
+  assert.equal(cacheUntilNext([], NOW).revalidate, 3600);
+  assert.equal(cacheUntilNext([null, d("2026-11-16T11:00:00Z"), d("2026-11-18T00:00:00Z")], NOW).revalidate, 3600);
+  assert.equal(cacheUntilNext([d("2026-11-16T12:30:00Z"), d("2026-11-16T12:10:00Z")], NOW).revalidate, 600);
+  assert.equal(cacheUntilNext([d("2026-11-16T12:00:05Z")], NOW).revalidate, 60);
 });
 
 test("only the shop's own photos are accepted", () => {

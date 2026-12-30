@@ -5,6 +5,7 @@ import { db } from "./db";
 import type { Prisma } from "@/generated/prisma/client";
 
 // Reads are cached and tagged; admin writes call revalidateTag("products" | "categories").
+// "hours", not "minutes": edits and stock moves refresh by tag, and every timed refresh rewrites whole pages (billed ISR writes).
 
 const cardSelect = {
   slug: true,
@@ -118,7 +119,7 @@ export async function getBrands() {
 
 export async function getProductCards(filter: { categorySlug?: string; bestSellers?: boolean; deals?: boolean; take?: number } = {}) {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("hours");
   cacheTag("products");
   const rows = await db.product.findMany({
     where: visible({
@@ -152,7 +153,7 @@ export async function getActiveDeals(take = 4) {
 /** Free-text search over product, brand and category names in both languages. */
 export async function searchProducts(q: string, take?: number) {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("hours");
   cacheTag("products");
   const terms = q.trim().split(/\s+/).filter(Boolean).slice(0, 5);
   if (!terms.length) return [];
@@ -177,7 +178,7 @@ export async function searchProducts(q: string, take?: number) {
 
 export async function getProduct(slug: string) {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("hours");
   cacheTag("products", `product:${slug}`);
   const p = await db.product.findFirst({
     where: visible({ slug }),
@@ -207,7 +208,7 @@ export type ProductDetail = NonNullable<Awaited<ReturnType<typeof getProduct>>>;
 /** The product's current address when this slug is an old one; null otherwise. */
 export async function getSlugRedirect(slug: string) {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("hours");
   cacheTag("products", `product:${slug}`);
   const row = await db.slugRedirect.findUnique({ where: { slug }, select: { product: { select: { slug: true, isActive: true } } } });
   return row?.product.isActive ? row.product.slug : null;

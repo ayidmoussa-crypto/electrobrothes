@@ -78,7 +78,7 @@ export type BundleData = ReturnType<typeof toBundle>;
 /** Packs that can be ordered right now, for the home page and the packs page. */
 export async function getBundles() {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("hours");
   cacheTag("products", "bundles");
   const rows = await db.bundle.findMany({ where: { isActive: true }, select: bundleSelect, orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }] });
   return rows.map(toBundle).filter((b) => b.available && b.saving > 0);
@@ -87,7 +87,7 @@ export async function getBundles() {
 /** One pack for its page; shown even when sold out, so a shared link does not break. */
 export async function getBundle(slug: string) {
   "use cache";
-  cacheLife("minutes");
+  cacheLife("hours");
   cacheTag("products", "bundles", `bundle:${slug}`);
   const row = await db.bundle.findFirst({ where: { slug, isActive: true }, select: bundleSelect });
   return row ? toBundle(row) : null;

@@ -19,6 +19,15 @@ export function isLive(o: { isPublished: boolean; startsAt: Date | null; endsAt:
   return o.isPublished && (!o.startsAt || o.startsAt.getTime() <= now) && (!o.endsAt || o.endsAt.getTime() > now);
 }
 
+/**
+ * How long the home page or an offer page may keep its cached copy: an hour, or less when one of these dates comes first,
+ * so an offer still starts and ends on time. Never under a minute. For cacheLife().
+ */
+export function cacheUntilNext(dates: (Date | null)[], now: number) {
+  const next = Math.min(3600, ...dates.filter((d) => d && d.getTime() > now).map((d) => Math.ceil((d!.getTime() - now) / 1000)));
+  return { stale: 300, revalidate: Math.max(60, next), expire: 86_400 };
+}
+
 /** Where "تسوّق الآن" goes: the offer page when asked for and published, else the product page. */
 export const offerHref = (o: { link: string }, slug: string, pagePublished: boolean) => (o.link === "page" && pagePublished ? `/offers/${slug}` : `/products/${slug}`);
 

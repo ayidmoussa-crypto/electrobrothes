@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "./db";
-import { isLive, isOfferStyle, offerHref, type OfferStyle } from "./offers";
+import { cacheUntilNext, isLive, isOfferStyle, offerHref, type OfferStyle } from "./offers";
 
 const SPEC_KEYS_FOR_CARD = ["battery", "anc", "connectivity", "power", "capacity", "water", "port", "screen", "camera", "length"];
 
@@ -12,7 +12,6 @@ const SPEC_KEYS_FOR_CARD = ["battery", "anc", "connectivity", "power", "capacity
  */
 export async function getHomeOffers() {
   "use cache";
-  cacheLife("minutes");
   cacheTag("offers", "products", "landing");
   const now = Date.now();
   const rows = await db.offer.findMany({
@@ -46,6 +45,7 @@ export async function getHomeOffers() {
     },
   });
 
+  cacheLife(cacheUntilNext(rows.flatMap((o) => [o.startsAt, o.endsAt]), now));
   return rows
     .filter((o) => isLive(o, now) && o.product.isActive && o.product.images.length && o.product.variants.some((v) => v.stock > 0))
     .map((o) => {

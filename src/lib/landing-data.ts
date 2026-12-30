@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "./db";
 import { cleanDraft, defaultLandingContent, isTemplate, landingDraftSchema, normalizeSections, readPublished, type PublishedLanding } from "./landing";
+import { cacheUntilNext } from "./offers";
 
 const productSelect = {
   id: true,
@@ -34,11 +35,11 @@ const productSelect = {
 /** Everything a landing page shows about one product, straight from the catalog. Cached with the catalog. */
 export async function getLandingProduct(slug: string) {
   "use cache";
-  cacheLife("minutes");
   cacheTag("products", "landing", `product:${slug}`);
   const p = await db.product.findUnique({ where: { slug }, select: productSelect });
-  if (!p || !p.isActive || !p.variants.length || !p.images.length) return null;
   const now = Date.now();
+  cacheLife(cacheUntilNext([p?.dealEndsAt ?? null], now));
+  if (!p || !p.isActive || !p.variants.length || !p.images.length) return null;
   return { ...p, dealEndsAt: p.dealEndsAt && p.dealEndsAt.getTime() > now ? p.dealEndsAt : null };
 }
 
