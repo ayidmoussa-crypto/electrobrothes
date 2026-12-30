@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
 import { CHANNEL_COOKIE, CHANNEL_MAX_AGE, decodeTouch, detectTouch, encodeTouch, nextTouch, shortLinkTouch, type Touch } from "./lib/attribution";
 import { legacyListing } from "./lib/legacy-redirects";
+import { createPageLookup } from "./lib/live-pages";
 import { SESSION_COOKIE } from "./lib/session";
 import { missingPagePath, movedProductPath } from "./lib/seo-content/slug";
 
@@ -66,29 +67,20 @@ function remember(request: NextRequest, response: NextResponse) {
   return response;
 }
 
-// Products and categories found a moment ago: the check below is a request to our own API (a second function
-// call, and a database read), so a page that was just found to exist is not asked about again for a minute.
-// Only "exists" is remembered: a missing or moved page is always checked fresh.
-const FOUND_FOR_MS = 60_000;
-const found = new Map<string, number>();
+const lookupPage = createPageLookup(async (path, origin) => {
+  const res = await fetch(new URL(path, origin), { signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  return res.json();
+});
 
 async function route(request: NextRequest) {
   const match = request.nextUrl.pathname.match(/^(\/en)?\/(products|category)\/([^/]+)$/);
   if (match) {
     const prefix = match[1] ?? "";
-    const lookup = match[2] === "products" ? "product-redirect" : "category-exists";
     try {
-      const slug = decodeURIComponent(match[3]);
-      const key = `${lookup}:${slug}`;
-      if ((found.get(key) ?? 0) > Date.now()) return intl(request);
-      const res = await fetch(new URL(`/api/${lookup}?slug=${encodeURIComponent(slug)}`, request.nextUrl.origin), { signal: AbortSignal.timeout(5000) });
-      const { exists, to } = (await res.json()) as { exists: boolean; to?: string | null };
+      const { exists, to } = await lookupPage(match[2] as "products" | "category", decodeURIComponent(match[3]), request.nextUrl.origin);
       if (to) return NextResponse.redirect(new URL(movedProductPath(prefix, to), request.nextUrl.origin), 308);
       if (exists === false) return NextResponse.rewrite(new URL(missingPagePath(prefix), request.nextUrl.origin));
-      if (exists) {
-        if (found.size > 500) found.clear();
-        found.set(key, Date.now() + FOUND_FOR_MS);
-      }
     } catch {
       // The page itself still shows the 404 or redirects in the browser.
     }
