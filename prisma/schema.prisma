@@ -1044,6 +1044,9 @@ model AdminUser {
   name            String
   passwordHash    String
   role            AdminRole @default(OWNER)
+  // The email of who added this manager from the panel. Null = made by the script (the shop's own accounts):
+  // those can never be switched off or given a new password from the panel by someone else.
+  addedBy         String?
   // Off: the account can no longer sign in, but its history and figures stay.
   isActive        Boolean   @default(true)
   // What an agent earns, MAD: per order they confirmed, and per one of those that was delivered.

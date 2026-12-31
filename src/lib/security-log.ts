@@ -10,6 +10,8 @@ export type SecurityEventType =
   | "login_blocked"
   | "2fa_failed"
   | "password_changed"
+  | "manager_added"
+  | "manager_changed"
   | "admin_denied"
   | "admin_visit";
 

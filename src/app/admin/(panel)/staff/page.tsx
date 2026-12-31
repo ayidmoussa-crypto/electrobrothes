@@ -2,6 +2,7 @@ import { Select } from "@/components/ui/Select";
 import { ChevronDown, UserPlus } from "lucide-react";
 import { cancelAgentPayment, createAgent, payAgent, updateAgent } from "@/app/actions/admin-staff";
 import { ActionForm } from "@/components/admin/ActionForm";
+import { ManagersPanel } from "@/components/admin/ManagersPanel";
 import { MonthPills, monthTitle } from "@/components/admin/MonthPills";
 import { inputClass, L, PageHeader, Panel, tdClass, thClass } from "@/components/admin/ui";
 import { Badge } from "@/components/ui/Badge";
@@ -18,7 +19,7 @@ export const generateMetadata = () => adminTitle("فريق التأكيد", "Con
 
 /** The owner's view of the confirmation team: each agent's month, their pay, and their accounts. */
 export default async function StaffPage({ searchParams }: PageProps<"/admin/staff">) {
-  const [, { tr, lang }] = await Promise.all([requireAdmin(), adminTr()]);
+  const [me, { tr, lang }] = await Promise.all([requireAdmin(), adminTr()]);
   const q = await searchParams;
   const { start, end, key } = monthRange(typeof q.month === "string" ? q.month : undefined);
   const [month, balanceOf, payments] = await Promise.all([teamMonth(start, end), loadBalances(), recentPayments()]);
@@ -200,7 +201,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
                         <input name="name" required minLength={2} maxLength={80} defaultValue={a.name} className={inputClass} />
                       </L>
                       <L label={tr("الحساب", "Account")}>
-                        <Select name="active" defaultValue={a.isActive ? "1" : "0"} className={inputClass}>
+                        <Select key={String(a.isActive)} name="active" defaultValue={a.isActive ? "1" : "0"} className={inputClass}>
                           <option value="1">{tr("خدام", "Active")}</option>
                           <option value="0">{tr("موقوف (ما يقدرش يدخل)", "Off (cannot sign in)")}</option>
                         </Select>
@@ -223,6 +224,8 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
           </Panel>
         ) : null}
       </div>
+
+      <ManagersPanel me={me} />
     </>
   );
 }

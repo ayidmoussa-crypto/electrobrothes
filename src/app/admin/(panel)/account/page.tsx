@@ -33,6 +33,8 @@ export default async function AccountPage() {
     login_blocked: ["تسدّ الدخول مؤقتاً", "Login blocked"],
     "2fa_failed": ["رمز خاطئ", "Wrong code"],
     password_changed: ["تبدلات كلمة السر", "Password changed"],
+    manager_added: ["تزاد مسؤول", "Manager added"],
+    manager_changed: ["تبدل حساب مسؤول", "Manager account changed"],
     admin_denied: ["موظف حاول صفحة ممنوعة", "Agent tried an owner page"],
     admin_visit: ["زيارة اللوحة", "Panel visit"],
   };
